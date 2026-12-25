@@ -175,15 +175,19 @@ export async function browserChecks({ base, check, shots, liveMs }) {
     if (live.phase === 'done' && live.live) boxes(await tab.ev(layout), `${width}x${height}`, 'live result', ['sideways', 'overlap', 'covered', 'cut', 'faint']);
 
     await step('Stop stops', async () => {
-      if (!(await look()).rows.length || (await look()).phase !== 'done') await pick(0);
-      await press('.go');
-      if (!await busy()) return ['the run ended before Stop could be pressed'];
       const sent = () => [...tab.requests.values()].filter(r => /\/api\/paper/.test(r.url)).length;
-      const before = sent();
-      await press('=^stop$');
-      await sleep(900);
-      const s = await look();
-      return [/^(paper|models|check)$/.test(s.phase) && `still running after Stop: "${s.state}"`, sent() > before && 'Stop sent the paper request again', s.phase === 'error' && `shows an error: ${s.state}`];
+      // On a fast device a check can end before the test presses Stop, so it tries again.
+      for (let n = 0; n < 4; n++) {
+        if (!(await look()).rows.length || (await look()).phase !== 'done') await pick(0);
+        await press('.go');
+        if (!await busy()) continue;
+        const before = sent();
+        try { await press('=^stop$'); } catch (error) { if ((await look()).phase === 'done') continue; throw error; }
+        await sleep(900);
+        const s = await look();
+        return [/^(paper|models|check)$/.test(s.phase) && `still running after Stop: "${s.state}"`, sent() > before && 'Stop sent the paper request again', s.phase === 'error' && `shows an error: ${s.state}`];
+      }
+      return ['four runs ended before Stop could be pressed'];
     });
     await settled(liveMs);
 
