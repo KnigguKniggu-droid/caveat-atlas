@@ -1,10 +1,10 @@
-// Blind test A: 36 claims on 12 open-access papers, run once on the frozen engine. Columns: right and said for Different, right and said for Same, real differences found and present.
+// Sealed test C: 42 claims on 14 open-access papers, run once on the engine at tag engine-freeze. Columns: right and said for Different, right and said for Same, real differences found and present.
 const TEST: [string, number, number, number, number, number, number][] = [
-  ['Who or what', 2, 3, 25, 27, 2, 5],
-  ['Method', 0, 0, 23, 27, 0, 5],
-  ['Setting', 2, 2, 13, 13, 2, 5],
-  ['Measure', 3, 3, 19, 20, 3, 6],
-  ['Value', 0, 0, 3, 3, 0, 4],
+  ['Who or what', 7, 7, 20, 21, 7, 13],
+  ['Method', 0, 1, 13, 18, 0, 10],
+  ['Setting', 3, 3, 11, 16, 3, 8],
+  ['Measure', 2, 2, 17, 20, 2, 8],
+  ['Value', 0, 0, 5, 5, 0, 8],
 ];
 // A GitHub job, .github/workflows/upkeep.yml, run 51824328393.
 const DAILY: [string, number, number][] = [
@@ -31,17 +31,17 @@ export function About() {
       <section className="about accuracy" id="accuracy" aria-labelledby="accuracy-title">
         <h2 id="accuracy-title">How often is it right?</h2>
         <div className="counts">
-          <p><b>7 of 8</b> times it said Different, it was right.</p>
-          <p><b>83 of 90</b> times it said Same, it was right.</p>
-          <p><b>7 of 25</b> real differences were found. It misses most of them, so no red does not mean no problem.</p>
+          <p><b>12 of 13</b> times it said Different, it was right.</p>
+          <p><b>66 of 80</b> times it said Same, it was right.</p>
+          <p><b>12 of 47</b> real differences were found. It misses most of them, so no red does not mean no problem.</p>
         </div>
         <div className="columns">
           <div>
-            <p>We froze the engine, then ran it once on 36 new claims about 12 open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
-            <p>An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong, used that set for practice from then on, and wrote the set above for the final test.</p>
+            <p>We froze the engine, then ran it once on 42 new claims about 14 open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
+            <p>Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 of 8 times for Different, and 70 of 82 and then 83 of 90 times for Same. The new set has more changed details in each claim, so it is harder.</p>
             <h3>Two mistakes it still makes</h3>
-            <p>Claim: mice improved &ldquo;after just three days&rdquo; with toys and a wheel. It says Same, because the paper gives the mice &ldquo;3 days of habituation&rdquo;. That was a different step of the study.</p>
-            <p>Claim: &ldquo;healthy pensioners&rdquo; got better memory scores from games. It says Same, because the paper studied elderly people. They were patients with chronic schizophrenia.</p>
+            <p>Claim: leafy parts of Paris were cooler &ldquo;during the 2022 heatwaves&rdquo;. It says Same for the setting, because the year fits. The study was in London.</p>
+            <p>Claim: &ldquo;an experiment that cut screen time&rdquo; made young children happier. It says Same, because the paper is about screen time. It was one survey, not an experiment.</p>
           </div>
           <div>
             <table>
@@ -77,7 +77,7 @@ export function About() {
           <div>
             <p>The AI can choose the wrong sentence, including one about an earlier study. Read the quote in its place before you use it.</p>
             <p>It reads English text. It does not judge study quality, sample size, statistics or bias. Sometimes only the abstract is open, and we say so.</p>
-            <p>The graph reader gives estimates from pixels. It read every bar correctly in 17 of 25 test charts, so compare the marks with the chart.</p>
+            <p>The graph reader gives estimates from pixels. It found every bar in 17 of 25 test charts, and 213 of those 223 values were inside its range. Compare the marks with the chart.</p>
             <p>Do not use it to grade a student, accuse an author or make a health decision.</p>
           </div>
         </div>

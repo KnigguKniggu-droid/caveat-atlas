@@ -102,25 +102,25 @@ The first `npm run dev` downloads two AI models (110 MB) from Hugging Face and c
 
 ## How often is it right?
 
-We froze the engine and ran it once on 36 new claims about 12 open-access papers.
+We froze the engine ([tag `engine-freeze`](https://github.com/KnigguKniggu-droid/caveat-atlas/tree/engine-freeze)) and ran it once on 42 new claims about 14 open-access papers.
 
-- **7 of 8** times it said Different, it was right.
-- **83 of 90** times it said Same, it was right.
-- **7 of 25** real differences were found. It misses most of them, so no red does not mean no problem.
+- **12 of 13** times it said Different, it was right.
+- **66 of 80** times it said Same, it was right.
+- **12 of 47** real differences were found. It misses most of them, so no red does not mean no problem.
 
 | Condition | Different, right | Same, right | Real differences found |
 | --- | --- | --- | --- |
-| Who or what | 2 of 3 | 25 of 27 | 2 of 5 |
-| Method | never said | 23 of 27 | 0 of 5 |
-| Setting | 2 of 2 | 13 of 13 | 2 of 5 |
-| Measure | 3 of 3 | 19 of 20 | 3 of 6 |
-| Value | never said | 3 of 3 | 0 of 4 |
+| Who or what | 7 of 7 | 20 of 21 | 7 of 13 |
+| Method | 0 of 1 | 13 of 18 | 0 of 10 |
+| Setting | 3 of 3 | 11 of 16 | 3 of 8 |
+| Measure | 2 of 2 | 17 of 20 | 2 of 8 |
+| Value | never said | 5 of 5 | 0 of 8 |
 
 An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.
 
-After that run we changed which sentence the app quotes for some rows, and we added a note about "no difference" sentences. We have not repeated the test.
+Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 of 8 times for Different, and 70 of 82 and then 83 of 90 times for Same. The second set had 25 real differences, and 7 were found. The new set has more changed details in each claim, so it is harder.
 
-An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong and used that set for practice from then on.
+**The right paper.** On 192 randomly drawn papers, the app always opened the paper with the DOI we asked for. It flagged 99 of 99 retracted papers and none of 171 normal ones. All 1,039 figure and table captions that we could compare matched the text at PubMed Central. We then fixed how sections are named: on 76 of those papers, 4,269 of 4,271 sentences from introductions, discussions and end notes are now kept apart from the study's own methods and results (before: 4,088).
 
 We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.
 
