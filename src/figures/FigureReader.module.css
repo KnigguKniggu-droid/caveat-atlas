@@ -1,0 +1,30 @@
+.reader { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px 40px; align-items: start; font-family: var(--sans); font-size: 15px; line-height: 1.4; }
+.picture { position: relative; border: 1px solid var(--line); background: #fff; }
+.picture img { display: block; width: 100%; height: auto; }
+.picture svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: manipulation; }
+.hint { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.area { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.tick { stroke: var(--ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.dot { fill: var(--ink); }
+.letter { fill: var(--mark); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.read { stroke: var(--ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.count { fill: var(--ink); font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.cursor { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.state { margin: 10px 0; min-height: 1.4em; font-weight: 650; }
+.axis { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-bottom: 12px; }
+.axis label { display: grid; gap: 4px; font-weight: 650; }
+.axis input:not([type]), .axis input[inputmode] { background: #ffffff8c; width: 120px; height: 44px; border: 2px solid var(--ink); border-radius: 6px; padding: 0 12px; font-size: 16px; }
+.axis .box { display: flex; align-items: center; gap: 8px; height: 44px; }
+.axis .box input { width: 20px; height: 20px; accent-color: var(--ink); }
+.axis button { height: 44px; border: 0; background: none; padding: 0 6px; font-weight: 600; text-decoration: underline 2px; text-underline-offset: 5px; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 18px; margin: 0; padding-left: 26px; font-variant-numeric: tabular-nums; }
+.list i { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 1px solid var(--line); }
+.list span { color: inherit; }
+.note { margin: 10px 0 0; font-size: 14px; }
+.cut, .fair { margin: 0 0 18px; }
+.cut b { display: block; font-size: clamp(32px, 4.4vw, 66px); line-height: 1.02; font-weight: 800; letter-spacing: -0.045em; }
+.cut b:first-child { color: var(--diff); }
+.cut span { display: block; margin-top: 14px; font-size: 18px; max-width: 46ch; }
+.fair { font-size: 18px; }
+.fair b { display: block; font-size: clamp(30px, 4vw, 58px); line-height: 1.05; letter-spacing: -0.04em; }
+@media (max-width: 900px) { .reader { grid-template-columns: minmax(0, 1fr); } }

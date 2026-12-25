@@ -143,11 +143,18 @@ export function exposure(parsed, claim, own, all) {
 // ---------- notes that are not one of the five conditions ----------
 const CAUSE = word('caus(?:es?|ed)|makes?|made|leads? to|led to|prevents?|prevented|kills?|cures?|improves?|improved|boosts?|reduces?|reduced|raises?|lowers?|cuts?|triggers?|because of|thanks to|protects?');
 const SURVEY = /\b(?:cross-sectional|observational|correlational|online survey|questionnaire survey|cohort study|retrospective(?:ly)?|survey(?:ed)? (?:of|data))\b/i, TRIAL = /\b(?:randomi[sz]ed|randomly (?:assigned|allocated)|experiment(?:al|s)?|controlled trial|crossover|intervention group|treated with|incubated)\b/i;
+const NONE = /\b(?:no (?:statistically )?(?:significant )?(?:differences?|effects?|changes?|improvements?|associations?|correlations?|benefits?|interactions?)\b|(?:did|does|do|was|were|is|are) not (?:statistically |significantly )*(?:differ|improve|change|affect|reduce|increase|enhance|boost|significant|different|associated|related|correlated)|not (?:reach|statistically|significantly)|failed to)/i;
+const START = /\b(?:baseline|before the (?:intervention|study|experiment|trial)|pre-?test|demographic|gender|at the start|between the groups in age)\b/i;
 export function notes(claim, own, all) {
   const out = [], cause = CAUSE.exec(claim), design = own.find(s => (s.type === 'abstract' || s.type === 'methods') && SURVEY.test(s.text));
   if (cause && design && !own.some(s => (s.type === 'abstract' || s.type === 'methods') && TRIAL.test(s.text))) out.push({ kind: 'cause', words: cause[0], quote: SURVEY.exec(design.text)[0], sentenceId: design.id });
   const versus = /\b(?:more|better|worse|less|fewer|higher|lower|faster) than [^,.;]{3,40}|\b(?:compared (?:with|to)|versus|vs\.?|instead of) [^,.;]{3,40}/i.exec(claim);
   if (versus) out.push({ kind: 'comparison', words: versus[0].trim() });
+  // The conditions can all match while the result does not. The paper's own "no difference" sentence is shown for the reader to judge.
+  const asked = NONE.test(claim) || /\b(?:not?|never|nothing|without)\b/i.test(claim) ? [] : parse(claim).outcomes.slice(0, 2), did = parse(claim).exposures;
+  const about = own.filter(s => ['abstract', 'results', 'conclusion'].includes(s.type) && s.text.length < 420 && NONE.test(s.text) && !START.test(s.text) && asked.some(o => o.rx.test(s.text)));
+  const none = about.find(s => s.type === 'abstract') ?? about.find(s => did.some(x => x.rx?.test(s.text)));
+  if (none) out.push({ kind: 'none', words: '', quote: none.text, sentenceId: none.id });
   const review = all.find(s => s.type === 'abstract' && /\b(?:systematic review|meta-analys[ie]s|we (?:searched|reviewed)|scoping review)\b/i.test(s.text));
   if (review) out.push({ kind: 'review', words: '', quote: /systematic review|meta-analys[ie]s|we (?:searched|reviewed)|scoping review/i.exec(review.text)[0], sentenceId: review.id });
   return out;

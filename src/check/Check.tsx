@@ -15,7 +15,7 @@ type Origin = { kind: 'live' } | { kind: 'saved'; date: string };
 const MB = 110;
 const saved = (x: Example): Origin => ({ kind: 'saved', date: x.saved.date });
 
-export function Check({ onClaim }: { onClaim: (claim: string) => void }) {
+export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; onPaper: (paper: Paper | null) => void }) {
   const [claim, setClaim] = useState(FIRST.claim);
   const [source, setSource] = useState(FIRST.paperId);
   const [editing, setEditing] = useState(false);
@@ -43,6 +43,7 @@ export function Check({ onClaim }: { onClaim: (claim: string) => void }) {
     return () => engine.stop();
   }, [warm]);
   useEffect(() => onClaim(claim), [claim, onClaim]);
+  useEffect(() => onPaper(paper), [paper, onPaper]);
 
   const busy = phase === 'paper' || phase === 'models' || phase === 'check';
   const show = (x: Example, note = '') => {
@@ -109,7 +110,7 @@ export function Check({ onClaim }: { onClaim: (claim: string) => void }) {
     <main className="check" data-phase={phase}>
       <header className="bar">
         <span className="brand">Caveat Atlas</span>
-        <nav aria-label="Page"><a href="#compare">Compare papers</a><a href="#accuracy">Accuracy</a><a href="#limits">Limits</a><a href="#credits">Credits</a></nav>
+        <nav aria-label="Page"><a href="#compare">Compare papers</a><a href="#draft">Whole draft</a><a href="#figures">Graphs</a><a href="#accuracy">Accuracy</a><a href="#limits">Limits</a><a href="#credits">Credits</a></nav>
       </header>
 
       <section className="claim" aria-label="Your claim">
@@ -177,6 +178,7 @@ function Notes({ notes, wrong, peer }: { notes: Note[]; wrong: boolean; peer?: E
       {peer && <li><b>Other researchers:</b> {peer.text} <a href={`https://doi.org/${peer.doi}`} target="_blank" rel="noreferrer">{peer.by}</a></li>}
       {notes.map(n => (
         <li key={n.kind}>
+          {n.kind === 'none' && <><b>Also read this sentence.</b> The paper also reports finding no difference or no link: &ldquo;{n.quote}&rdquo;</>}
           {n.kind === 'cause' && <><b>Cause.</b> The claim says &ldquo;{n.words}&rdquo;. The paper describes itself as &ldquo;{n.quote}&rdquo;, which cannot show cause on its own.</>}
           {n.kind === 'comparison' && <><b>Not checked:</b> the comparison &ldquo;{n.words}&rdquo;.</>}
           {n.kind === 'review' && <><b>Review.</b> The paper says &ldquo;{n.quote}&rdquo;. It pools other studies, so conditions can vary between them.</>}

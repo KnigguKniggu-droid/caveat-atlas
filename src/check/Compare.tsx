@@ -34,7 +34,7 @@ export function Compare({ claim }: { claim: string }) {
   return (
     <section className="compare" id="compare" aria-labelledby="compare-title">
       <h2 id="compare-title">Did anyone test the whole claim?</h2>
-      <p className="lead">One claim against five papers. A row with no red and no gaps is a study worth reading first.</p>
+      <p className="lead">One claim against five open papers. A row with no red and no gaps is a study worth reading first. This is a quick search, not a systematic review.</p>
       <div className="run">
         {busy ? <button key="stop" type="button" className="go" onClick={() => abort.current?.abort()}>Stop</button> : <button key="run" type="button" className="go" onClick={() => void run()} disabled={claim.trim().length < 12}>Find papers for this claim</button>}
         <p role="status">{message || (table.saved && `Saved output from our engine, run on ${table.saved}.`)} {!busy && 'The search sends your claim to Europe PMC and OpenAlex. The papers are read on your device.'}</p>

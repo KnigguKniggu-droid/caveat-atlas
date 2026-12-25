@@ -3,7 +3,7 @@
 export type Candidate = {
   title: string; year: string | null; journal: string | null;
   doi: string | null; pmid: string | null; pmcid: string | null; licence: string | null; url: string;
-  /** Full text that the paper route can read. False means abstract only, as far as the databases know. */
+  /** Marked open access, so the paper route can read it. False with a pmcid means it may still be readable. */
   openFullText: boolean;
   retracted: boolean;
   citedBy: number;
@@ -50,12 +50,16 @@ const choose = <T,>(list: T[], n: number, from = 0): T[][] => (n === 0 ? [[]] : 
  * Europe PMC matches exact word forms, so long words become stems with a wildcard.
  */
 export function europeQueries(claim: string): string[] {
-  const words = claimWords(claim).sort((a, b) => b.weight - a.weight), telling = words.filter(w => w.weight > 1);
-  const use = (telling.length > 1 ? telling.slice(0, 7) : words.slice(0, 4)).map(w => { const s = stem(w.key); return w.weight < 4 && s.length >= 5 && !/[^a-z]/.test(s) ? s + '*' : `"${w.text}"`; });
+  const words = claimWords(claim).sort((a, b) => b.weight - a.weight), telling = words.filter(w => w.weight > 1).length;
+  const all = words.map(w => { const s = stem(w.key); return w.weight < 4 && s.length >= 5 && !/[^a-z]/.test(s) ? s + '*' : `"${w.text}"`; });
+  const main = all.slice(0, Math.min(7, telling)), use = all.slice(0, Math.min(7, Math.max(4, telling))); // a short claim also needs its common words
   if (!use.length) return [];
   const out: string[] = [];
-  for (let n = use.length; n >= Math.min(2, use.length) && out.length < 4; n--) out.push(`TITLE_ABS:(${choose(use, n).map(s => `(${s.join(' AND ')})`).join(' OR ')})`);
-  const rest = words.slice(0, 9).map(w => { const s = stem(w.key); return w.weight < 4 && s.length >= 5 && !/[^a-z]/.test(s) ? s + '*' : `"${w.text}"`; });
+  for (let n = use.length; n >= Math.min(2, use.length) && out.length < 4; n--) {
+    const sets = n > main.length ? choose(use.slice(main.length), n - main.length).map(extra => [...main, ...extra]) : choose(main, n);
+    out.push(`TITLE_ABS:(${sets.map(s => `(${s.join(' AND ')})`).join(' OR ')})`);
+  }
+  const rest = all.slice(0, 9);
   if (use.length > 2) out.push(`TITLE_ABS:(${use[0]} AND (${rest.filter(w => w !== use[0]).join(' OR ')}))`);
   return out;
 }
@@ -131,32 +135,70 @@ const clean = (html: unknown) => squash(String(html ?? '').replace(/<\/?(?:h\d|p
   .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, code: string) => (code[0] === '#' ? String.fromCodePoint(Math.min(0x10ffff, parseInt(code.slice(code[1].toLowerCase() === 'x' ? 2 : 1), code[1].toLowerCase() === 'x' ? 16 : 10) || 32)) : ENTITY[code.toLowerCase()] ?? all)));
 const list = (value: any): any[] => (Array.isArray(value) ? value : value ? [value] : []);
 
+// A retraction or correction notice is not a study.
+const NOTICE = /^(?:retraction|erratum|corrigendum|correction|expression of concern)\b(?: to| of| notice)?\s*(?:[:.\u2013\u2014-]|for\b|$)/i;
 // A heading inside an abstract ("Results") starts a new line, so it never becomes part of a quoted sentence.
 export function fromEurope(h: any): Found | null {
-  const title = clean(h?.title).replace(/\.$/, '');
-  if (!title) return null;
+  const title = clean(h?.title).replace(/\.$/, ''), types = list(h?.pubTypeList?.pubType).join('|');
+  if (!title || NOTICE.test(title) || /retraction of publication|published erratum/i.test(types)) return null;
   const doi = h.doi ? String(h.doi).toLowerCase() : null, pmcid = /^PMC\d+$/.test(h.pmcid ?? '') ? h.pmcid : null;
   return {
     title, doi, pmcid, pmid: h.pmid ? String(h.pmid) : null, year: h.pubYear ? String(h.pubYear) : null,
     journal: h.journalInfo?.journal?.title ?? h.bookOrReportDetails?.publisher ?? null, licence: h.license ? String(h.license).toUpperCase() : null,
     url: doi ? `https://doi.org/${encodeURI(doi)}` : `https://europepmc.org/article/${h.source}/${h.id}`,
     openFullText: Boolean(pmcid) && h.isOpenAccess === 'Y',
-    retracted: list(h.pubTypeList?.pubType).some(t => /^retracted publication$/i.test(t)) || list(h.commentCorrectionList?.commentCorrection).some(c => /^retraction in$/i.test(c?.type ?? '')),
+    retracted: /retracted publication/i.test(types) || /^retracted\b/i.test(title) || list(h.commentCorrectionList?.commentCorrection).some(c => /^retraction in$/i.test(c?.type ?? '')),
     citedBy: Number(h.citedByCount) || 0, abstract: String(h.abstractText ?? '').split(/<h\d\b[^>]*>.*?<\/h\d>/i).map(clean).filter(Boolean).join('\n'), sources: ['Europe PMC'],
   };
 }
 
 export function fromOpenAlex(w: any): Found | null {
   const title = clean(w?.title).replace(/\.$/, '');
-  if (!title) return null;
+  if (!title || NOTICE.test(title)) return null;
   const place: string[] = []; // OpenAlex stores an abstract as word -> positions
   for (const [word, spots] of Object.entries(w.abstract_inverted_index ?? {})) for (const i of spots as number[]) place[i] = word;
   const doi = w.doi ? String(w.doi).replace(/^https?:\/\/doi\.org\//i, '').toLowerCase() : null;
-  const pmcid = /PMC\d+/i.exec(w.ids?.pmcid ?? '')?.[0].toUpperCase() ?? null, licence = w.best_oa_location?.license ?? null;
+  const pmc = /(\d+)\/?$/.exec(w.ids?.pmcid ?? '')?.[1], pmcid = pmc ? 'PMC' + pmc : null, licence = w.best_oa_location?.license ?? null;
   return {
     title, doi, pmcid, pmid: /\d+$/.exec(w.ids?.pmid ?? '')?.[0] ?? null, year: w.publication_year ? String(w.publication_year) : null,
-    journal: w.primary_location?.source?.display_name ?? null, licence: licence ? String(licence).replace(/-/g, ' ').toUpperCase().replace(/^CC BY/, 'CC BY') : null,
+    journal: w.primary_location?.source?.display_name ?? null, licence: /^cc/i.test(licence ?? '') ? String(licence).replace('-', ' ').toUpperCase() : null,
     url: doi ? `https://doi.org/${encodeURI(doi)}` : String(w.id), openFullText: Boolean(pmcid && w.open_access?.is_oa),
-    retracted: w.is_retracted === true, citedBy: Number(w.cited_by_count) || 0, abstract: clean(place.filter(Boolean).join(' ').replace(/^abstract\s+/i, '')), sources: ['OpenAlex'],
+    retracted: w.is_retracted === true || /^retracted\b/i.test(title), citedBy: Number(w.cited_by_count) || 0, abstract: clean(place.filter(Boolean).join(' ').replace(/^abstract\s+/i, '')), sources: ['OpenAlex'],
   };
+}
+
+export type SourceState = 'ok' | 'empty' | 'timeout' | 'rate_limited' | 'failed';
+export type FoundPapers = { candidates: Candidate[]; note: string; partial: boolean; sources: { europePmc: SourceState; openAlex: SourceState }; ms: number };
+
+const NOTE = 'These are candidates found by matching words. A match does not mean the paper supports the claim.';
+export const broken = (s: SourceState) => s !== 'ok' && s !== 'empty';
+
+async function json(url: string, ms: number, headers: Record<string, string>): Promise<any> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(ms), redirect: 'error', cache: 'no-store', credentials: 'omit', headers });
+  if (response.ok && Number(response.headers.get('content-length') ?? 0) < 8_000_000) return response.json();
+  await response.body?.cancel();
+  throw new Error(response.status === 429 || response.status === 403 ? 'rate_limited' : 'failed');
+}
+const why = (error: any): SourceState => (error?.name === 'TimeoutError' ? 'timeout' : error?.message === 'rate_limited' ? 'rate_limited' : 'failed');
+const keep = (items: unknown, read: (x: any) => Found | null) => list(items).map(read).filter((r): r is Found => r !== null);
+
+/**
+ * Asks both databases side by side and returns at most eight candidates.
+ * Runs in the browser and on the server. In the browser each visitor has a free OpenAlex allowance of their own.
+ */
+export async function searchPapers(claim: string, { openAlexKey, headers = {}, ms = 7_000 }: { openAlexKey?: string; headers?: Record<string, string>; ms?: number } = {}): Promise<FoundPapers> {
+  const started = Date.now();
+  // Most cited first: Europe PMC's own relevance order favours this month's papers.
+  const europe = Promise.allSettled(europeQueries(claim).map(query => json('https://www.ebi.ac.uk/europepmc/webservices/rest/search?'
+    + new URLSearchParams({ query, format: 'json', resultType: 'core', pageSize: '50', sort: 'CITED desc' }), ms, headers)));
+  const params = new URLSearchParams({ filter: openAlexQuery(claim), 'per-page': '50', select: 'id,doi,title,publication_year,is_retracted,cited_by_count,open_access,best_oa_location,primary_location,ids,abstract_inverted_index' });
+  if (openAlexKey) params.set('api_key', openAlexKey);
+  const [a, [b]] = await Promise.all([europe, Promise.allSettled([json('https://api.openalex.org/works?' + params, ms, headers)])]);
+
+  const first = a.flatMap(s => (s.status === 'fulfilled' ? keep(s.value?.resultList?.result, fromEurope) : [])), second = b.status === 'fulfilled' ? keep(b.value?.results, fromOpenAlex) : [];
+  const lost = a.find(s => s.status === 'rejected');
+  const europePmc: SourceState = first.length ? 'ok' : lost?.status === 'rejected' ? why(lost.reason) : 'empty';
+  const openAlex: SourceState = b.status === 'rejected' ? why(b.reason) : second.length ? 'ok' : 'empty';
+  const candidates = order(claim, merge([...first, ...second])).slice(0, 8).map(({ abstract, ...r }): Candidate => ({ ...r, sentence: closestSentence(claim, abstract) }));
+  return { candidates, note: NOTE, partial: broken(europePmc) || broken(openAlex), sources: { europePmc, openAlex }, ms: Date.now() - started };
 }

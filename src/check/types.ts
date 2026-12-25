@@ -33,7 +33,7 @@ export type ClaimSpan = { text: string; start: number; end: number };
 export type PaperSpan = { quote: string; sentenceId: string; section: string };
 export type Row = { key: ConditionKey; claim: ClaimSpan | null; paper: PaperSpan | null; status: Status; why: string };
 /** Things worth knowing that are not one of the five conditions. */
-export type Note = { kind: 'cause' | 'comparison' | 'review'; words: string; quote?: string; sentenceId?: string };
+export type Note = { kind: 'none' | 'cause' | 'comparison' | 'review'; words: string; quote?: string; sentenceId?: string };
 export type Result = { rows: Row[]; notes: Note[]; sentences: number; ms: { rank: number; compare: number; total: number } };
 export type Progress = { step: 'models' | 'rank' | 'compare'; done: number; total: number };
 

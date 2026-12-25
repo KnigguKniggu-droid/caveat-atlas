@@ -10,6 +10,8 @@ const commit = execSync('git rev-parse --short HEAD').toString().trim(), date = 
 const browser = await chrome(), page = await open(browser, base);
 const out = await page.evaluate(async list => { const run = []; for (const x of list) run.push(await window.checkLive(x.claim, x.paperId)); return run; }, list);
 const lines = await page.evaluate(claim => window.compareLive(claim), list[0].claim);
+const draft = 'Handwriting helps children remember more than typing (10.3389/fpsyg.2023.1219945). Sleeping well the night before an exam gives college students better test scores (10.1038/s41539-019-0055-z). In trained men, eating within eight hours a day for eight weeks lowered fat mass (10.1186/s12967-016-1044-0).';
+const pairs = await page.evaluate(text => window.draftLive(text), draft);
 await browser.close();
 for (const [i, x] of list.entries()) {
   const { paper, result } = out[i];
@@ -22,3 +24,7 @@ for (const [i, x] of list.entries()) {
 if (lines.filter(l => l.state === 'done').length < 4) throw new Error('The comparison did not finish: ' + JSON.stringify(lines.map(l => l.error)));
 writeFileSync('src/check/first-comparison.json', JSON.stringify({ claim: list[0].claim, saved: { date, commit }, lines }));
 for (const l of lines) console.log(l.state, l.coverage, l.title.slice(0, 80), (l.rows ?? []).map(r => r.status).join(' '), l.error ?? '');
+
+if (pairs.length !== 3 || pairs.some(p => p.state !== 'done')) throw new Error('The draft did not finish: ' + JSON.stringify(pairs.map(p => p.error)));
+writeFileSync('src/draft/first-draft.json', JSON.stringify({ text: draft, saved: { date, commit }, pairs }));
+for (const p of pairs) console.log('draft', p.rows.map(r => `${r.key}:${r.status}`).join(' '), p.none ?? '');
