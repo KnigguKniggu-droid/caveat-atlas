@@ -120,7 +120,7 @@ An AI assistant wrote the test claims and the answers. No outside expert has rev
 
 Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 of 8 times for Different, and 70 of 82 and then 83 of 90 times for Same. The second set had 25 real differences, and 7 were found. The new set has more changed details in each claim, so it is harder.
 
-**The right paper.** On 192 randomly drawn papers, the app always opened the paper with the DOI we asked for. It flagged 99 of 99 retracted papers and none of 171 normal ones. All 1,039 figure and table captions that we could compare matched the text at PubMed Central. We then fixed how sections are named: on 76 of those papers, 4,269 of 4,271 sentences from introductions, discussions and end notes are now kept apart from the study's own methods and results (before: 4,088).
+**The right paper.** We asked for 192 random papers by DOI, and the app opened the right one every time. In a separate check it flagged 99 of 99 retracted papers and none of 171 normal ones. All 1,039 figure and table captions that we could compare matched the text at PubMed Central. We then fixed how sections are named: on 76 of those papers, 4,269 of 4,271 sentences from introductions, discussions and end notes are now kept apart from the study's own methods and results (before: 4,088).
 
 We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.
 
@@ -177,7 +177,7 @@ For SLAY HACKS we wrote a new app: the live check, the condition engine, the pap
 - **Claude Code**, with Claude Opus 5.6, wrote much of the code and the tests under our direction.
 - **Google AI Mode** reviewed our plans and suggested features. The BibTeX reader and the bookmark came from its list.
 - **ElevenLabs** made the voice, the music and the sound effects of our demo video.
-- **Adaption** rewrote 1,200 made-up practice rows for us and made 200 new ones. It changed the answer in 340 of the 1,200, so we trained nothing with them. The new rows showed us faults in our rules, such as "12 percent" not being read like "12%", and we fixed those.
+- **Adaption** rewrote 1,200 made-up practice rows for us and made 200 new ones. It changed the answer in 340 of the 1,200, so we kept our own labels. The new rows showed us faults in our rules, such as "12 percent" not being read like "12%", and we fixed those. Its AutoScientist also trained a small language model (Qwen3.5-2B) on our rows. On the 42 blind-test claims, that model found 20 of 47 real differences and our rules found 12, but only 20 of its 65 Different labels were right. It is not in the app.
 
 ## Credits and licences
 
