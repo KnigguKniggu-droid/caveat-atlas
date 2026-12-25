@@ -1,0 +1,69 @@
+.statement { background: var(--paper); color: var(--ink); }
+
+/* 1. The line. Every line is as wide as the column when the ink has reached it, so the last words are the largest on the page. */
+.st-line { position: relative; height: 135svh; container-type: inline-size; background: var(--sea); color: #fff; }
+/* The edge of the map sheet: ten degrees across. */
+.st-line::before { content: ''; position: absolute; z-index: 1; inset: auto 0 0; height: 16px; border-top: 3px solid #fff; background: repeating-linear-gradient(90deg, #fff 0 5cqi, var(--ink) 0 10cqi); }
+.st-stage { position: sticky; top: 0; height: 100svh; margin: 0; padding: 88px var(--pad) 4.4cqi; display: flex; flex-direction: column; justify-content: space-between; overflow: clip; font-family: var(--wide); font-weight: 400; }
+/* The column, or less when the screen is too low for the block. */
+.st-words { --col: min(100cqi - 2 * var(--pad), 200svh - 260px); display: block; font-size: 0; white-space: nowrap; letter-spacing: -.045em; }
+.st-word { font-size: calc(var(--col) / var(--w)); line-height: .88; letter-spacing: -.045em; }
+.st-held { color: var(--mark); }
+/* These two have no tall letters, so their line can sit closer. */
+.st-words:last-child .st-word:nth-last-of-type(-n + 2) { line-height: .76; }
+.st-tall { display: none; }
+
+/* 2. The swap. */
+.st-swap { position: relative; height: 420svh; }
+.st-screen { position: sticky; top: 0; height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: clip; background: var(--mark); }
+.st-claim { margin: 0; padding: 22px var(--pad) 20px; font: 700 clamp(20px, 2.5vw, 38px)/1.1 var(--wide); letter-spacing: -.05em; text-wrap: balance; }
+.st-women { position: relative; display: inline-block; }
+.st-women::after { content: attr(data-word); content: attr(data-word) / ''; position: absolute; inset: -0.06em -0.12em -0.1em; padding: 0.06em 0.12em 0.1em; background: var(--diff); color: #fff; clip-path: inset(0 calc(100% - var(--k, 1) * 100%) 0 0); }
+.st-type { display: block; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+.st-type rect { fill: var(--diff); shape-rendering: crispEdges; }
+.st-type text { font-family: var(--wide); font-size: 100px; font-weight: 800; fill: #fff; }
+.st-type rect + text { fill: var(--ink); }
+.st-paper { position: absolute; inset: auto 0 0; padding: 24px var(--pad) 30px; display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 18px 64px; align-items: end; background: var(--diff); color: #fff; transform: translate3d(0, 100%, 0); }
+.st-paper blockquote { margin: 0; font: 400 clamp(26px, 3.3vw, 50px)/1.08 var(--text); letter-spacing: -.02em; text-wrap: balance; }
+.st-why { margin: 10px 0 0; font-size: 18px; line-height: 1.4; text-wrap: pretty; }
+.st-credit { margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.st-credit a { color: inherit; text-underline-offset: 3px; }
+.st-credit a:focus-visible { outline-color: #fff; }
+.st-end { position: absolute; bottom: 0; height: 100svh; width: 1px; pointer-events: none; }
+
+/* A phone on its side: the word keeps the room, the paper's lines close up. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .st-stage { padding-block: 70px 32px; }
+  .st-words { --col: min(100cqi - 2 * var(--pad), 200svh - 226px); }
+  .st-claim { padding-block: 10px 8px; font-size: 18px; }
+  .st-paper { padding-block: 10px 12px; column-gap: 32px; }
+  .st-why { margin-top: 4px; font-size: 16px; }
+}
+@media (max-width: 1199px) { .st-paper { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 40px; } }
+@media (max-width: 699px) {
+  .st-words { --col: min(100cqi - 2 * var(--pad), 64svh - 99px); }
+  .st-word { font-size: calc(var(--col) / var(--t)); }
+  .st-stage { padding-bottom: 11cqi; }
+  .st-tall { display: inline; }
+  .st-wide { display: none; }
+  .st-swap { height: 260svh; }
+  .st-claim { padding: 18px var(--pad) 16px; font-size: 22px; }
+  .st-paper { grid-template-columns: minmax(0, 1fr); padding: 20px var(--pad) 24px; }
+  .st-paper blockquote { font-size: min((100vw - 2 * var(--pad)) / 15.6, 34px); }
+}
+
+/* Nothing to pin when nothing moves: the two words stand one above the other. */
+:root[data-motion='still'] :is(.st-line, .st-swap), .st-line[data-scene='still'], .st-swap[data-scene='still'] { height: auto; }
+:root[data-motion='still'] .st-screen, .st-swap[data-scene='still'] .st-screen { position: relative; height: auto; grid-template-rows: auto min(78svh, 70vw) auto; }
+:root[data-motion='still'] .st-paper, .st-swap[data-scene='still'] .st-paper { position: relative; transform: none; }
+@media (max-width: 699px) { :root[data-motion='still'] .st-screen, .st-swap[data-scene='still'] .st-screen { grid-template-rows: auto 60svh auto; } }
+@media (prefers-reduced-motion: reduce) {
+  .st-line, .st-swap { height: auto; }
+  .st-screen { position: relative; height: auto; grid-template-rows: auto 60svh auto; }
+  .st-paper { position: relative; transform: none; }
+}
+@media (scripting: none) {
+  .st-line, .st-swap { height: auto; }
+  .st-screen { position: relative; height: auto; grid-template-rows: auto 60svh auto; }
+  .st-paper { position: relative; transform: none; }
+}

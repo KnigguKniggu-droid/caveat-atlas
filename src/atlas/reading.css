@@ -1,0 +1,111 @@
+/* Without the scene, without motion or without scripts: four steps, each with its own sheet. */
+.reading { background: var(--ink); color: var(--sheet); }
+.reading ::selection { background: var(--mark); color: var(--ink); }
+.reading :focus-visible { outline-color: var(--mark); }
+.reading-stage { position: relative; padding: clamp(72px, 10vw, 160px) var(--pad); }
+.reading h2 { margin: 0; max-width: 10.5em; font-family: var(--wide); font-size: clamp(31px, 8vw, 150px); font-weight: 880; line-height: .92; letter-spacing: -.055em; text-wrap: balance; }
+.reading-steps { list-style: none; margin: clamp(56px, 8vw, 130px) 0 0; padding: 0; display: grid; gap: clamp(64px, 8vw, 130px); }
+.reading-steps > li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(28px, 6vw, 96px); align-items: start; }
+.reading-say b { display: block; font-family: var(--wide); font-size: clamp(30px, 4.6vw, 78px); font-weight: 850; line-height: .95; letter-spacing: -.055em; text-wrap: balance; }
+.reading-say span { display: block; margin-top: 20px; max-width: 34ch; font-size: var(--body); line-height: 1.45; }
+.reading-sheet { background: var(--sheet); color: var(--ink); padding: clamp(24px, 3.4vw, 56px); }
+.reading-sheet p { margin: 0; font-size: var(--body); line-height: 1.4; }
+.reading-sheet p + p { margin-top: 18px; }
+.reading-sheet .reading-big, .reading-sheet .reading-second { font-family: var(--wide); font-size: clamp(24px, 3.2vw, 52px); font-weight: 800; line-height: 1.02; letter-spacing: -.05em; }
+.reading-sheet .reading-second { font-family: var(--sans); font-weight: 400; letter-spacing: -.015em; }
+.reading-sheet small { display: block; margin-top: 8px; font: 400 17px/1.4 var(--sans); letter-spacing: 0; }
+.reading-sheet mark, .reading-trap mark { background: var(--mark); color: inherit; }
+.reading-sheet .reading-different { color: var(--diff); font-family: var(--wide); font-size: clamp(40px, 6.2vw, 104px); font-weight: 880; line-height: .95; letter-spacing: -.055em; }
+.reading-proof p { font-family: var(--text); font-size: clamp(24px, 2.6vw, 42px); line-height: 1.25; }
+.reading-lines { display: block; width: 100%; background: var(--sheet); padding: 4%; }
+.reading-lines .kept { fill: var(--ink); }
+.reading-lines .left { fill: #cfcfc8; }
+.reading-lines .top { fill: var(--mark-deep); }
+.reading-swap { display: grid; gap: 40px; margin-top: 28px; }
+.reading-trap blockquote { margin: 0 0 24px; padding: clamp(24px, 3.4vw, 56px); background: var(--sheet); color: var(--ink); font-family: var(--text); font-size: clamp(20px, 1.9vw, 30px); line-height: 1.3; }
+.reading-trap p, .reading-pick p { margin: 0; max-width: 46ch; font-size: var(--body); line-height: 1.45; }
+.reading-trap .reading-so { margin-top: 18px; font: 800 clamp(20px, 1.75vw, 28px)/1.05 var(--wide); letter-spacing: -.045em; text-wrap: balance; }
+.reading-pick label { display: block; font: 600 17px/1.3 var(--sans); }
+.reading-pick input { display: block; width: 100%; max-width: 440px; height: 52px; margin: 0; background: none; appearance: none; cursor: grab; touch-action: pan-y; }
+.reading-pick input:focus-visible { outline-offset: -5px; }
+/* The slider is a map scale with a pointer standing on it. */
+.reading-pick { --degrees: repeating-linear-gradient(90deg, #fff 0 12.5%, var(--ink) 12.5% 25%); }
+.reading-pick input::-webkit-slider-runnable-track { height: 12px; border: 2px solid #fff; background: var(--degrees); }
+.reading-pick input::-webkit-slider-thumb { appearance: none; width: 22px; height: 30px; margin-top: -24px; background: var(--mark); clip-path: polygon(0 0, 100% 0, 100% 54%, 50% 100%, 0 54%); }
+.reading-pick input::-moz-range-track { height: 8px; border: 2px solid #fff; background: var(--degrees); }
+.reading-pick input::-moz-range-thumb { width: 22px; height: 30px; border: 0; border-radius: 0; background: var(--mark); clip-path: polygon(0 0, 100% 0, 100% 54%, 50% 100%, 0 54%); translate: 0 -16px; }
+.reading-pick p { min-height: 8.7em; margin-top: 4px; font-family: var(--text); font-size: 20px; line-height: 1.35; }
+.reading-credit { margin: clamp(48px, 6vw, 96px) 0 0; font-size: 15px; line-height: 1.45; color: #c4c4bc; }
+.reading-credit span { display: block; }
+.reading-credit summary { color: #fff; }
+.reading-credit a { color: inherit; text-underline-offset: 3px; }
+/* A scale bar for the four steps, each as long as its part of the way. */
+.reading-scale { display: none; }
+.reading-scale i { position: relative; flex: 1 1 0; height: 12px; border: 2px solid #fff; margin-left: -2px; }
+.reading-scale i::before { content: ''; position: absolute; inset: 0; background: #fff; transform: scaleX(var(--k, 0)); transform-origin: 0 50%; }
+.reading-scale i:nth-child(even)::before { background: var(--mark); }
+.reading-canvas { display: none; }
+
+@media (max-width: 760px) {
+  .reading-steps > li { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* With motion: one pinned stage, one step at a time beside its slab. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='still']) .reading:not([data-scene='nogl']) {
+    height: 430svh;
+    & .reading-stage { position: sticky; top: 0; height: 100svh; padding: 0; overflow: clip; }
+    & .reading-canvas { display: block; position: absolute; inset: 0; }
+    & .reading-canvas canvas { display: block; width: 100%; height: 100%; }
+    & [data-from] { opacity: var(--o, 0); transform: translateY(var(--y, 0)); }
+    & h2[data-from] { opacity: var(--o, 1); }
+    & [data-on='no'] { visibility: hidden; }
+    & .reading-pick input { visibility: visible; } /* always in the Tab order: focus brings its step into view */
+    & h2 { position: absolute; z-index: 1; left: var(--pad); top: clamp(84px, 13svh, 150px); max-width: 11ch; font-size: min(5vw, 11.4svh); }
+    & .reading-steps { position: absolute; z-index: 1; inset: 0; margin: 0; display: block; pointer-events: none; }
+    & .reading-steps > li { position: absolute; left: var(--pad); top: clamp(120px, 15svh, 160px); width: min(33vw, 520px); display: block; }
+    & .reading-steps > li[data-on='yes'] .reading-pick { pointer-events: auto; }
+    & .reading-fig:not(.reading-fig-lines), & .reading-lines, & .reading-trap blockquote { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    & .reading-swap { display: grid; margin-top: 36px; gap: 0; }
+    & .reading-swap > * { grid-area: 1 / 1; }
+    & .reading-say b { font-size: min(4.2vw, 9.6svh, 78px); }
+    & .reading-scale { position: absolute; z-index: 1; left: var(--pad); top: 88px; width: min(30vw, 460px); display: flex; padding-left: 2px; }
+    & .reading-credit { position: absolute; z-index: 1; left: var(--pad); width: min(29vw, 440px); bottom: 20px; margin: 0; }
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (max-width: 760px) {
+  html:not([data-motion='still']) .reading:not([data-scene='nogl']) {
+    & h2 { top: 84px; font-size: clamp(29px, min(9.4vw, 5svh), 44px); max-width: 11ch; }
+    & .reading-steps > li { top: auto; bottom: 0; height: 47svh; width: auto; right: var(--pad); }
+    & .reading-say b { font-size: clamp(25px, min(7.6vw, 4svh), 34px); }
+    & .reading-scale { left: var(--pad); right: var(--pad); width: auto; top: calc(9svh - 10px); }
+    & .reading-scale i { height: 10px; }
+    & .reading-stage:has(.reading-pick[data-on='yes']) .reading-credit { visibility: hidden; } /* a long sentence needs the room */
+    & .reading-say span { margin-top: 10px; font-size: 17px; line-height: 1.35; }
+    & .reading-swap { margin-top: 14px; }
+    & .reading-pick p { font-size: 17px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; min-height: 0; }
+    & .reading-trap p { font-size: 17px; line-height: 1.35; }
+    & .reading-credit { bottom: 12px; width: auto; right: var(--pad); }
+    & .reading-credit[open] { left: 0; right: 0; bottom: 0; padding: 14px var(--pad) 20px; border-top: 1px solid #55554f; background: var(--ink); }
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (max-width: 760px) {
+  html:not([data-motion='still']) .reading:not([data-scene='nogl']) { height: 340svh; }
+}
+/* A short phone has no room for the credit beside the steps, so it follows the picture. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (max-width: 760px) and (max-height: 800px) {
+  html:not([data-motion='still']) .reading:not([data-scene='nogl']) {
+    & .reading-credit { display: none; }
+    & .reading-pick p { -webkit-line-clamp: 3; }
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 761px) and (max-height: 820px) {
+  html:not([data-motion='still']) .reading:not([data-scene='nogl']) {
+    & .reading-steps > li { top: 118px; }
+    & .reading-say b { font-size: min(4.2vw, 8svh); }
+    & .reading-swap { margin-top: 20px; }
+    & .reading-pick p { font-size: 18px; line-height: 1.32; }
+  }
+}
+/* The lines and the slider need scripts. */
+@media (scripting: none) { .reading-lines, .reading-pick { display: none; } .reading-swap { margin-top: 0; } }

@@ -1,0 +1,132 @@
+/* Two screens. The first asks. The second gives the answer, and the papers behind it as one calm chart. */
+.compare { background: var(--sheet); }
+.question, .result { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100svh; padding: clamp(92px, 13svh, 150px) var(--pad) clamp(18px, 3.4svh, 34px); }
+
+/* ---------- the question ---------- */
+.question { grid-template-rows: 1fr auto auto auto; }
+.compare h1 { margin: 0 0 clamp(28px, 6svh, 60px) -.04em; font: 900 clamp(44px, min(9.5vw, 17.5svh), 210px)/.9 var(--wide); letter-spacing: -.06em; text-wrap: balance; }
+.compare-claim { position: relative; display: block; font-size: 17px; font-weight: 600; }
+.compare-claim textarea { display: block; width: 100%; margin: 6px 0 0; padding: 0 0 12px; border: 0; border-bottom: 3px solid var(--ink); border-radius: 0; background: none; resize: none; field-sizing: content; font: 800 clamp(24px, 3vw, 60px)/1.1 var(--wide); letter-spacing: -.05em; overflow-wrap: break-word; }
+.compare-claim textarea:focus-visible { outline: 0; border-color: var(--sea); }
+.compare-claim textarea:disabled { opacity: 1; -webkit-text-fill-color: currentColor; border-color: #10101030; }
+/* While it runs, the line under the claim fills with every paper that is read. */
+.compare-claim[data-run]::after { content: ''; position: absolute; inset: auto 0 -3px; height: 9px; background: var(--sea); transform: scaleX(var(--part)); transform-origin: 0 50%; transition: transform .6s var(--out); }
+.compare-claim[data-run='search'] { overflow: hidden; margin-bottom: -3px; padding-bottom: 3px; }
+.compare-claim[data-run='search']::after { bottom: 0; right: 78%; transform: none; animation: seek 1.5s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+@keyframes seek { to { transform: translateX(354.6%); } }
+
+.run { display: flex; align-items: center; gap: 14px 36px; margin-top: clamp(18px, 3.2svh, 30px); }
+/* The words get their room before they come, so the button stays under the finger. */
+.run p { display: grid; align-content: center; max-width: 62ch; min-height: 4.6em; margin: 0; font-size: 16px; line-height: 1.4; text-wrap: pretty; }
+.run p b { margin: 0 0 4px; font: 800 clamp(20px, 1.7vw, 28px)/1.12 var(--wide); letter-spacing: -.045em; }
+.question .more { margin-top: 6px; }
+.compare .lead { margin: 2px 0 10px; font-size: 18px; line-height: 1.45; text-wrap: pretty; }
+
+/* ---------- the answer ---------- */
+.result { grid-template-rows: auto auto 1fr auto; padding-top: clamp(84px, 10svh, 130px); }
+.about { margin: 0; font-size: 18px; line-height: 1.3; text-wrap: pretty; overflow-wrap: anywhere; }
+.compare .answer { margin: 8px 0 0 -.03em; max-width: 24ch; font: 900 clamp(34px, min(4.7vw, 8.4svh), 112px)/.94 var(--wide); letter-spacing: -.06em; text-wrap: balance; }
+.compare table { align-self: start; width: 100%; margin-top: clamp(20px, 3svh, 44px); border-collapse: collapse; table-layout: fixed; }
+.compare :is(th, td) { text-align: left; font-weight: 400; }
+.compare thead :is(th, td) { padding: 0 14px 12px; border-bottom: 3px solid var(--ink); font-size: 16px; line-height: 1.2; vertical-align: bottom; }
+.compare thead th:first-child { width: 46%; padding-left: 0; font-weight: 600; }
+.compare table[data-conditions='4'] thead th:first-child { width: 32%; }
+.compare table[data-conditions='5'] thead th:first-child { width: 26%; }
+.compare thead .opener { width: 118px; }
+.compare thead .part { font-weight: 600; }
+.compare thead th > span:not(.visually-hidden) { display: block; margin: 3px 0 5px; font: 800 clamp(16px, 1.7vw, 34px)/1 var(--wide); letter-spacing: -.055em; overflow-wrap: anywhere; hyphens: auto; }
+.compare thead th > span[data-long] { font-size: 17px; line-height: 1.08; letter-spacing: -.045em; }
+.compare table:is([data-conditions='4'], [data-conditions='5']) thead th > span:not([data-long], .visually-hidden) { font-size: clamp(16px, 1.3vw, 28px); }
+.compare .count { display: block; font-size: 16px; color: var(--soft); }
+
+.compare tbody tr { border-bottom: 1px solid #1010102e; }
+.compare tbody th { padding: 11px 18px 11px 0; font: 600 17px/1.2 var(--text); vertical-align: top; text-wrap: pretty; overflow-wrap: break-word; }
+.compare tbody th a { color: inherit; text-decoration: none; }
+.compare tbody th a:is(:hover, :focus-visible) { text-decoration: underline 2px; text-underline-offset: 4px; }
+.compare tbody th small { display: block; margin-top: 3px; font: 400 15px/1.3 var(--sans); color: var(--soft); }
+.compare tbody th strong { display: inline-block; margin-top: 8px; padding: 3px 9px; background: var(--diff); color: #fff; font: 700 16px/1.25 var(--wide); letter-spacing: -.035em; }
+.compare tbody td { padding: 12px 14px; vertical-align: top; font-size: 17px; line-height: 1.4; }
+/* The same words are black, a gap is grey, and only a difference is filled. */
+.compare td b { display: flex; align-items: center; gap: 10px; font: 750 clamp(16px, 1.25vw, 22px)/1.1 var(--wide); letter-spacing: -.045em; }
+.compare td .sign { flex: none; width: 1.15em; height: 1.15em; }
+.compare td[data-status='not-stated'] b { font-weight: 500; color: var(--soft); }
+.compare td[data-status='different'] { background: var(--diff); color: #fff; }
+.compare td[data-status='waiting'] { color: var(--soft); }
+.compare td[data-state='reading'] { color: var(--ink); font-weight: 600; }
+.compare td q { quotes: none; display: none; font-family: var(--text); font-size: 18px; line-height: 1.42; overflow-wrap: anywhere; }
+.compare tbody .opener { padding: 0; text-align: right; }
+.compare .quotes { gap: 8px; min-height: 44px; padding: 0; font-size: 16px; font-weight: 400; color: var(--soft); white-space: nowrap; }
+.compare .quotes::before { width: 15px; height: 15px; }
+.compare :is(tr[data-open] .quotes, .quotes:focus-visible) { color: var(--ink); }
+@media (hover: hover) { .compare .quotes:hover { color: var(--ink); } }
+.compare .quotes[aria-expanded='true']::before { rotate: 45deg; }
+.compare tr[data-open] td b { margin-bottom: 9px; }
+.compare tr[data-open] td q { display: inline; background: var(--mark); padding: .2em 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.compare tr[data-open] td[data-status='different'] q { background: none; }
+
+/* Nothing opens on paper or without scripts, so there the quotes stand open. */
+@media (scripting: none) { .compare td q { display: inline; } .compare .quotes { visibility: hidden; } }
+@media print { .compare td q { display: inline; } .compare .quotes { visibility: hidden; } }
+
+.after { --under: var(--sheet); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; min-height: 54px; margin-top: clamp(12px, 2.4svh, 24px); }
+.after p { margin: 0; font-size: 16px; line-height: 1.4; }
+.after p:empty { display: none; }
+.after [role='status'] { font-weight: 600; }
+
+/* Rows wait only while they are below the screen, and only when motion is allowed. */
+.compare table[data-wait] tbody td { clip-path: inset(0 0 100% 0); }
+.compare table[data-wait] tbody th { opacity: 0; }
+html[data-motion='still'] .compare table[data-wait] tbody :is(td, th) { clip-path: none; opacity: 1; }
+html[data-motion='still'] .compare-claim[data-run]::after { transition: none; animation: none; }
+html[data-motion='still'] .compare-claim[data-run='search']::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .compare table[data-wait] tbody :is(td, th) { clip-path: none; opacity: 1; } .compare-claim[data-run='search']::after { display: none; } }
+@media print { .compare table[data-wait] tbody :is(td, th) { clip-path: none; opacity: 1; } }
+
+@media (max-width: 1099px) {
+  .compare thead th:first-child { width: 36%; }
+  .compare :is(thead th, thead td, tbody td) { padding-inline: 10px; }
+  .compare tbody th { padding-right: 16px; }
+  .compare td b { gap: 7px; font-size: 15px; }
+}
+@media (max-width: 899px) {
+  .result { display: block; }
+  .compare :is(table, tbody, tbody th, tbody td) { display: block; }
+  .compare thead { display: none; }
+  /* The column heads become one short list: the claim's words, then how many papers have them. */
+  .compare table[data-counted] thead { display: block; border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); }
+  .compare table[data-counted] thead tr { display: block; }
+  .compare table[data-counted] thead th { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; width: auto; padding: 11px 0; border: 0; }
+  .compare table[data-counted] thead th + th + th { border-top: 1px solid #1010102e; }
+  .compare table[data-counted] thead :is(th:first-child, .part, .opener) { display: none; }
+  .compare table[data-counted] thead th > span:not([data-long], .visually-hidden) { margin: 0; font-size: 22px; }
+  .compare thead th .count { flex: none; }
+  /* One paper: its title, then its marks side by side, always in the same three columns. */
+  .compare tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding: 22px 0 10px; }
+  .compare table[data-conditions='4'] tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compare tbody :is(th, .opener, [data-status='waiting'], [data-status='not-in-claim']) { grid-column: 1 / -1; }
+  .compare tbody th { padding: 0 0 8px; font-size: 20px; }
+  .compare tbody td { padding: 9px 0 11px; font-size: 16px; }
+  .compare tbody td[data-status='different'] { padding-inline: clamp(6px, 2.4vw, 10px) 0; }
+  .compare td[data-name]::before { content: attr(data-name); display: block; margin-bottom: 7px; font-size: 15px; line-height: 1.2; }
+  .compare td b { flex-direction: column; align-items: flex-start; gap: 5px; font-size: 15px; }
+  .compare td .sign { width: 21px; height: 21px; }
+  .compare tbody .opener { padding: 0; text-align: left; }
+  .compare tr[data-open] .opener { order: 1; }
+  .compare tr[data-open] td[data-name] { order: 2; grid-column: 1 / -1; padding-block: 12px 14px; }
+  .compare tr[data-open] td[data-status='different'] { padding-inline: 12px; }
+  .compare tr[data-open] td b { flex-direction: row; align-items: center; gap: 9px; font-size: 20px; }
+}
+@media (max-width: 699px) {
+  .question, .result { min-height: 0; padding: 92px var(--pad) 40px; }
+  .question { min-height: 100svh; padding-bottom: 20px; }
+  .compare h1 { font-size: clamp(34px, 12.2vw, 84px); line-height: .94; }
+  .run { flex-direction: column; align-items: stretch; }
+  .run .go { min-height: 58px; font-size: clamp(16px, 4.6vw, 18px); }
+  .run p { align-content: start; min-height: 6.4em; }
+  .compare .answer { font-size: clamp(34px, 11vw, 76px); line-height: .96; }
+}
+@media (max-width: 359px) {
+  /* The red cell reaches a little to the left, so its word keeps clear of the right edge. */
+  .compare tbody tr:not([data-open]) td[data-status='different'] { margin-left: -6px; padding-inline: 6px 0; }
+  .run .go { padding-inline: 14px 26px; }
+}

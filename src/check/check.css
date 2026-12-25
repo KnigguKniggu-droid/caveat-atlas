@@ -1,0 +1,182 @@
+/* Two screens. The first holds the claim and the paper. The second holds the finding, with one reason open at a time. */
+.check { --press: 54px; background: var(--field); }
+.check > section { min-height: 100svh; }
+
+/* ---------- the claim ---------- */
+.claim { display: grid; grid-template-rows: auto 1fr auto auto; padding: clamp(92px, 13svh, 150px) var(--pad) clamp(18px, 3.4svh, 34px); }
+.ask { margin: 0; font: 500 clamp(17px, 1.35vw, 22px)/1.3 var(--sans); letter-spacing: -.01em; }
+.said { padding: clamp(10px, 2svh, 22px) 0 clamp(24px, 5svh, 60px); }
+.words {
+  margin: 0 0 0 -.03em; width: 100%; border: 0; border-radius: 0; padding: 0; background: none; resize: none; field-sizing: content;
+  font-family: var(--wide); font-weight: 800; letter-spacing: -.055em; line-height: 1.08; text-wrap: balance; overflow-wrap: break-word;
+  font-size: clamp(34px, min(7.1vw, 12.4svh), 168px);
+}
+.words[data-size='m'] { font-size: clamp(30px, min(5.4vw, 9svh), 124px); }
+.words[data-size='s'] { font-size: clamp(25px, min(3.9vw, 6.6svh), 90px); letter-spacing: -.05em; }
+.words[data-size='xs'] { font-size: clamp(21px, min(3vw, 4.9svh), 68px); letter-spacing: -.045em; line-height: 1.16; }
+textarea.words { outline: 0; border-bottom: 3px solid var(--ink); padding-bottom: 10px; }
+textarea.words:focus { border-color: var(--sea); }
+textarea.words:disabled { opacity: 1; border-color: transparent; -webkit-text-fill-color: currentColor; }
+
+/* A word the paper contradicts is a red flag. A word it repeats stands on a thick line. */
+.mark { cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.mark[data-status='different'] { background: linear-gradient(var(--diff), var(--diff)) 0 100% / 100% 91% no-repeat; color: #fff; padding: 0 .11em .02em; margin: 0 -.02em; }
+.mark[data-status='same'] { text-decoration: underline .075em; text-underline-offset: .09em; text-decoration-skip-ink: none; }
+.mark[data-status='not-stated'] { text-decoration: underline dashed .06em; text-underline-offset: .12em; text-decoration-skip-ink: none; }
+.mark:is(:focus-visible):not([data-status='different']) { background: linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 91% no-repeat; color: var(--mark); }
+.mark[data-status='different']:focus-visible { box-shadow: inset 0 -.09em 0 var(--ink); }
+@media (hover: hover) {
+  .mark:hover:not([data-status='different']) { background: linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 91% no-repeat; color: var(--mark); }
+  .mark[data-status='different']:hover { box-shadow: inset 0 -.09em 0 var(--ink); }
+}
+
+/* The finding in one line. The point leads down to the reasons. */
+.found { display: inline-flex; align-items: center; gap: .55em; min-height: 44px; margin-top: clamp(6px, 2.2svh, 24px); font: 800 clamp(20px, 2vw, 34px)/1.1 var(--wide); letter-spacing: -.05em; color: var(--ink); text-decoration: none; }
+.found strong { font-weight: inherit; }
+.found::after { content: ''; flex: none; width: .82em; height: .62em; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); transition: translate .3s var(--out); }
+.found:focus-visible::after { translate: 0 5px; }
+@media (hover: hover) { .found:hover::after { translate: 0 5px; } }
+.claim .retracted { max-width: 42ch; margin: 18px 0 0; }
+.retracted { padding: 14px 16px; background: var(--diff); color: #fff; font: 700 20px/1.25 var(--wide); letter-spacing: -.035em; }
+
+/* The paper, and the one button. */
+.source { display: flex; align-items: flex-end; gap: 0 22px; }
+.source label { padding-bottom: 13px; font-weight: 600; font-size: 18px; line-height: 1.2; }
+.source textarea { flex: 1 1 210px; min-width: 0; height: var(--press); margin: 0; border: 0; border-bottom: 3px solid var(--ink); border-radius: 0; background: none; padding: 13px 0 0; font-size: clamp(20px, 1.7vw, 26px); letter-spacing: -.02em; line-height: 1.25; resize: none; overflow: hidden; white-space: pre; }
+.source textarea::placeholder { color: inherit; opacity: .72; }
+.source textarea:focus-visible { outline: 0; border-color: var(--sea); }
+.state { margin: 12px 0 0; min-height: 1.4em; font-size: 16px; line-height: 1.4; text-wrap: pretty; }
+[data-phase='error'] .state { font-weight: 600; }
+
+/* Small jobs on the left, the examples on the right, like the notes and the scale at the foot of a map. */
+.below { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0 clamp(32px, 6vw, 110px); min-height: 88px; padding-top: clamp(14px, 3svh, 30px); }
+.below > .runlist { grid-column: 1 / -1; }
+.undone { grid-column: 1 / -1; order: -1; }
+.undone:empty { position: absolute; }
+.below [hidden] { display: none; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; }
+.examples { justify-self: end; align-items: flex-end; }
+.examples > span { flex: none; padding: 0 20px 0 0; font-size: 16px; line-height: 1; color: #3b3b33; }
+.examples button { min-height: 44px; padding: 0 16px 15px 0; white-space: nowrap; }
+.undone p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin: 0; font-size: 16px; line-height: 1.4; }
+
+/* ---------- the reasons ---------- */
+.ledger { display: grid; grid-template-rows: auto 1fr auto; align-content: center; padding: clamp(92px, 12svh, 140px) var(--pad) clamp(28px, 5svh, 56px); background: var(--ink); color: #fff; }
+.ledger :focus-visible { outline-color: var(--mark); }
+.verdict { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px clamp(32px, 5vw, 96px); align-items: start; }
+.verdict h2 { margin: 0; font: 800 clamp(30px, 3.5vw, 66px)/.98 var(--wide); letter-spacing: -.055em; text-wrap: balance; }
+.verdict h2 strong { color: #ff8a9a; font-weight: inherit; }
+.verdict .note { grid-column: 2; max-width: 62ch; margin: 0; font-size: clamp(17px, 1.25vw, 20px); line-height: 1.45; color: #dededa; text-wrap: pretty; }
+.verdict .note b { color: #fff; }
+
+.conds { position: relative; list-style: none; margin: clamp(28px, 6svh, 68px) 0 0; padding: 0; min-height: var(--sheet-height); }
+.conds li { width: calc((100% - clamp(32px, 5vw, 96px)) * 5 / 12); }
+.conds li > button { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 18px; width: 100%; min-height: clamp(48px, 7.4svh, 66px); padding: 0; border: 0; border-top: 1px solid #ffffff3d; border-radius: 0; background: none; color: #fff; text-align: left; line-height: clamp(48px, 7.4svh, 66px); white-space: nowrap; }
+.conds li:last-child > button { border-bottom: 1px solid #ffffff3d; }
+.conds .name { font-size: clamp(18px, 1.5vw, 24px); font-weight: 500; }
+.conds .tag { font-size: 17px; color: #c9c9c4; }
+.cond[data-status='different'] .tag { padding: 0 11px; background: var(--diff); color: #fff; font-weight: 600; line-height: 30px; }
+.conds button:disabled :is(.name, .tag) { color: #9a9a94; }
+/* The open one is yellow and points at its proof. */
+.conds button[aria-pressed='true'] .name { color: var(--mark); font-weight: 700; }
+.conds button[aria-pressed='true']::after { content: ''; position: absolute; left: calc(100% + 12px); top: 50%; width: 13px; height: 18px; translate: 0 -50%; background: var(--mark); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+@media (hover: hover) { .conds button:hover:not(:disabled) .name { color: var(--mark); } }
+
+.proof-sheet { position: absolute; top: 0; left: calc((100% - clamp(32px, 5vw, 96px)) * 5 / 12 + clamp(32px, 5vw, 96px)); right: 0; }
+.proof-sheet .pair { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: baseline; margin: 0; }
+.proof-sheet .pair + .pair { margin-top: clamp(12px, 2.4svh, 24px); }
+.proof-sheet .pair i { font: 400 17px/1 var(--sans); color: #c9c9c4; }
+.proof-sheet .pair span { font: 800 clamp(26px, 3.1vw, 58px)/1.02 var(--wide); letter-spacing: -.055em; text-wrap: balance; overflow-wrap: anywhere; }
+.proof-sheet .pair[data-from='paper'] span { font: 600 clamp(26px, 3.1vw, 58px)/1.08 var(--text); letter-spacing: -.02em; }
+.cond[data-status='different'] .pair[data-from='paper'] span { color: var(--mark); }
+.proof-sheet :is(.why, .inline-proof, .quiet) { margin-left: 74px; }
+.proof-sheet .why { margin-block: clamp(14px, 2.6svh, 26px) 0; max-width: 54ch; font-size: 18px; line-height: 1.4; }
+.inline-proof { max-width: 60ch; margin-block: clamp(14px, 2.6svh, 26px) 0; font: 400 19px/1.45 var(--text); color: #dededa; text-wrap: pretty; }
+.inline-proof mark { background: none; color: #fff; font-weight: 600; }
+.proof-sheet .quiet { margin-top: 10px; }
+.notes { list-style: none; margin: 0; padding: 0; max-width: 62ch; font-size: 18px; line-height: 1.45; color: #dededa; text-wrap: pretty; }
+.notes li { width: auto; }
+.notes li + li { margin-top: 18px; }
+.notes b { color: #fff; font-weight: 600; }
+.notes a { color: inherit; text-underline-offset: 3px; }
+
+.foot { --under: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 34px; margin-top: clamp(28px, 6svh, 64px); }
+.foot .more[open] { flex: 1 0 100%; }
+.foot .more > div { max-width: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 60px; padding: 10px 0 0; }
+.card { display: flex; align-items: center; gap: 14px; min-height: 50px; font-size: 16px; line-height: 1.4; cursor: pointer; }
+.card b { display: block; font-weight: 600; }
+.card input { flex: none; appearance: none; width: 24px; height: 24px; margin: 0; border: 3px solid currentColor; border-radius: 0; background: none; cursor: inherit; }
+.card input:checked { background: var(--mark); box-shadow: inset 0 0 0 3px var(--ink); }
+
+/* ---------- the paper: a sheet that comes in from the side ---------- */
+.paper-room { width: min(820px, 100vw); height: 100dvh; max-width: none; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--sheet); color: var(--ink); overflow: hidden; }
+.paper-room[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.paper-room::backdrop { background: #101010b8; }
+.paper-room > .quiet { justify-self: start; margin: 8px clamp(20px, 4vw, 56px) 0; }
+.paper { position: relative; padding: 0 clamp(20px, 4vw, 56px) 30vh; overflow-y: auto; overscroll-behavior: contain; font-family: var(--text); font-size: 20px; line-height: 1.55; }
+.paper:focus-visible { outline-offset: -3px; }
+.paper .meta { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 26px; padding: 6px 0 12px; background: var(--sheet); border-bottom: 3px solid var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.4; color: #4a4a4a; }
+.paper .meta b { color: var(--ink); font-weight: 600; }
+.paper .meta a { color: inherit; text-underline-offset: 3px; }
+.paper :is(.authors, .partial) { font-family: var(--sans); font-size: 16px; line-height: 1.45; color: #4a4a4a; margin: -14px 0 26px; }
+.paper .partial { margin: 0 0 20px; padding: 14px 16px; background: #f1f1ee; color: var(--ink); }
+.paper .retracted { margin: 0 0 20px; }
+.paper h2 { margin: 0 0 26px; font: 700 clamp(24px, 2.4vw, 34px)/1.08 var(--wide); letter-spacing: -.05em; text-wrap: balance; }
+.paper h2 a { color: inherit; text-decoration: none; }
+.paper h2 a:is(:hover, :focus-visible) { text-decoration: underline 2px; text-underline-offset: 4px; }
+.paper h3 { margin: 34px 0 6px; font-size: 21px; line-height: 1.25; font-weight: 600; }
+.paper p { margin: 0 0 12px; }
+.paper .proof { background: var(--mark); padding: .12em 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.paper .cited { box-shadow: inset 0 -2px 0 var(--mark-deep); }
+.paper mark { background: none; color: inherit; font-weight: 600; box-shadow: inset 0 -3px 0 var(--ink); }
+.paper mark[data-status='different'] { background: var(--diff); color: #fff; box-shadow: none; padding: .08em .2em; }
+.paper section:is([data-kind='figure'], [data-kind='table']) p { font-family: var(--sans); font-size: 17px; }
+
+/* ---------- smaller windows ---------- */
+@media (max-width: 1099px) {
+  .below { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .examples { justify-self: stretch; }
+  .examples > span { flex: 1 0 100%; padding-bottom: 12px; }
+}
+@media (max-width: 899px) {
+  .verdict { grid-template-columns: minmax(0, 1fr); }
+  .verdict .note { grid-column: 1; }
+  /* The proof opens under its own condition. */
+  .conds { min-height: 0; }
+  .conds li { width: auto; }
+  .conds li > button { min-height: 60px; line-height: 60px; }
+  .conds button[aria-pressed='true']::after { display: none; }
+  .conds .tag { font-size: 16px; }
+  .proof-sheet { position: static; padding: 8px 0 26px; }
+  .proof-sheet .pair { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .proof-sheet .pair span, .proof-sheet .pair[data-from='paper'] span { font-size: clamp(27px, 7.6vw, 46px); }
+  .proof-sheet :is(.why, .inline-proof, .quiet) { margin-left: 0; }
+}
+@media (max-width: 699px) {
+  .claim { padding: 92px var(--pad) 26px; }
+  .words { font-size: clamp(33px, 11vw, 66px); }
+  .words[data-size='m'] { font-size: clamp(28px, 9vw, 54px); }
+  .words[data-size='s'] { font-size: clamp(24px, 7.4vw, 46px); }
+  .words[data-size='xs'] { font-size: clamp(21px, 6vw, 38px); }
+  .source { flex-wrap: wrap; }
+  .source label { width: 100%; padding: 0; }
+  .source textarea { flex: 1 0 100%; font-size: clamp(18px, 5.6vw, 22px); }
+  .source .go { flex: 1 0 100%; min-height: 58px; margin-top: 18px; font-size: 18px; }
+  .examples { gap: 14px 0; }
+  .foot { flex-flow: column nowrap; align-items: flex-start; gap: 4px; }
+  .foot .more[open] { flex: none; }
+  .foot .go { margin-bottom: 8px; }
+}
+
+/* After a check the marks draw themselves onto the claim, one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  .check[data-fresh] .mark[data-status='different'] { background-size: 0% 91%; color: var(--ink); animation: draw 520ms cubic-bezier(.7, 0, .2, 1) calc(140ms + var(--n) * 130ms) forwards; }
+  .check[data-fresh] .mark[data-status='same'] { text-decoration-color: transparent; animation: line 420ms ease-out calc(140ms + var(--n) * 130ms) forwards; }
+  .proof-sheet:not([hidden]) { animation: unfold 380ms var(--out); }
+  .paper-room[open] { animation: slide 460ms var(--out); }
+}
+@keyframes draw { 45% { color: var(--ink); } 55%, 100% { color: #fff; } 100% { background-size: 100% 91%; } }
+@keyframes line { to { text-decoration-color: currentColor; } }
+@keyframes unfold { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes slide { from { transform: translateX(100%); } to { transform: none; } }
+html[data-motion='still'] :is(.mark, .proof-sheet, .paper-room) { animation-duration: 1ms !important; animation-delay: 0ms !important; }

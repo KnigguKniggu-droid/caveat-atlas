@@ -1,0 +1,110 @@
+.acc { --gap: clamp(20px, 2.2vw, 32px); --count: min(23.6vw, 39svh, (100svh - 250px) / 1.71); background: var(--mark); color: var(--ink); font-family: var(--sans); font-size: var(--body); line-height: 1.45; }
+.acc p { margin: 0; text-wrap: pretty; }
+.acc :is(h1, h2, h3) { margin: 0; font-family: var(--wide); font-weight: 850; letter-spacing: -.055em; line-height: .94; text-wrap: balance; }
+.acc i[data-on] { background: currentColor; }
+
+/* Part one. The three counts share one size. Without a scene they follow each other; with it they share one pinned stage. */
+.acc-stage { position: relative; padding: 84px var(--pad) clamp(28px, 5svh, 56px); }
+.acc h1 { font-size: clamp(30px, 3.4vw, 60px); }
+.acc-canvas, .acc-field { display: none; }
+.acc-state { display: grid; align-items: start; padding-block: clamp(48px, 9svh, 100px); }
+.acc-state > * { grid-area: 1 / 1; }
+.acc-words p { font-size: clamp(19px, 1.9vw, 30px); line-height: 1.25; letter-spacing: -.015em; }
+.acc-words p:first-child { max-width: calc(var(--count) * 4); }
+.acc-words b { display: block; margin: 0 0 .13em -.05em; font: 900 var(--count)/.79 var(--wide); letter-spacing: -.05em; white-space: nowrap; font-variant-numeric: lining-nums; }
+.acc-words :is(b span, .acc-say) { display: block; }
+.acc-words p.acc-key { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-top: 16px; font-weight: 600; }
+.acc-key span { display: inline-flex; align-items: center; gap: 12px; }
+.acc-key i { width: 30px; height: 30px; border: 6px solid var(--ink); }
+.acc-tiles { justify-self: end; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: clamp(2px, .3vw, 5px); width: calc(var(--count) * .74 * var(--cols) / var(--rows)); }
+.acc-tiles i { aspect-ratio: 1; border: clamp(3px, .38vw, 6px) solid var(--ink); }
+
+/* Room kept for the pinned scene, so that nothing below moves when it starts. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='still']) .acc[data-scene='none'] .acc-pin { min-height: 300svh; }
+}
+.acc[data-pin='on'] .acc-pin { height: 300svh; }
+.acc[data-pin='on'] .acc-stage { padding-top: 84px; position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.acc[data-pin='on'] .acc-canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The tiles stand beside the first line and above the second. */
+.acc[data-pin='on'] .acc-field { display: block; position: absolute; top: 80px; bottom: calc(clamp(24px, 4svh, 44px) + 74px + var(--count) * .92); left: calc(var(--pad) + var(--count) * 2.15); right: var(--pad); }
+.acc[data-pin='on'] :is(h1, .acc-states) { position: relative; z-index: 1; }
+.acc[data-pin='on'] .acc-states { position: absolute; left: var(--pad); right: var(--pad); bottom: clamp(24px, 4svh, 44px); height: 0; }
+.acc[data-pin='on'] .acc-state { position: absolute; left: 0; right: 0; bottom: 0; display: block; padding: 0; will-change: transform, opacity; }
+.acc[data-pin='on'] .acc-state + .acc-state { opacity: 0; }
+.acc[data-pin='on'] .acc-tiles { display: none; }
+@media (min-width: 1000px) and (min-aspect-ratio: 1/1) {
+  .acc-words { position: relative; }
+  .acc-say { max-width: 46ch; min-height: 2.5em; }
+  .acc-words p.acc-key { position: absolute; right: 0; bottom: 0; margin: 0; }
+}
+
+/* Part two: a list of two mistakes, one open at a time. The open claim is a yellow slab, and the sheet of the paper is laid over its corner. */
+.acc-wrong { display: flex; flex-direction: column; justify-content: space-between; gap: clamp(28px, 3.3svh, 60px); min-height: 100svh; padding: clamp(84px, 10svh, 120px) 0 clamp(28px, 3.4svh, 52px); background: var(--ink); color: #fff; overflow: clip; }
+.acc-wrong h2 { max-width: 12ch; padding-inline: var(--pad); font-size: clamp(42px, min(7.4vw, 11svh), 148px); letter-spacing: -.05em; color: var(--mark); }
+.acc-case summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: clamp(60px, 8svh, 84px); margin-inline: var(--pad); padding-block: 14px; border-block: 1px solid #ffffff52; list-style: none; cursor: pointer; }
+.acc-case summary::-webkit-details-marker { display: none; }
+.acc-case h3 { font-size: clamp(20px, 2.05vw, 38px); font-weight: 750; letter-spacing: -.05em; line-height: 1.08; transition: transform .4s var(--out); }
+/* A claim that is opened comes to rest under the bar. */
+.acc-case { scroll-margin-top: 84px; }
+/* The compass star of the small controls: it turns when the claim opens. */
+.acc-case summary::after { content: ''; flex: none; width: 24px; height: 24px; background: var(--mark); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); transition: rotate .5s var(--out); }
+.acc-case[open] summary::after { rotate: 45deg; background: var(--ink); }
+.acc-case[open] summary { align-items: flex-start; margin: 0 8.33% 0 0; padding: clamp(22px, 3.1svh, 48px) var(--pad) calc(clamp(22px, 3.1svh, 48px) + 5.4vw); border: 0; background: var(--mark); color: var(--ink); }
+.acc-case[open] h3 { max-width: 23ch; font-size: clamp(33px, min(4.9vw, 7.3svh), 100px); font-weight: 850; letter-spacing: -.048em; line-height: .96; }
+.acc-paper { position: relative; z-index: 1; display: grid; gap: clamp(12px, 1.9svh, 30px); margin: -5.4vw 0 clamp(20px, 2.8svh, 40px) 41.66% !important; padding: clamp(18px, 2.6svh, 38px) var(--pad) clamp(20px, 3.1svh, 44px); background: var(--sheet); color: var(--ink); }
+.acc-case:nth-child(even)[open] summary { margin: 0 0 0 8.33%; }
+.acc-case:nth-child(even) .acc-paper { --from: -100%; margin: -5.4vw 33.33% 0 0 !important; }
+.acc-truth { font: 850 clamp(30px, min(4.6vw, 7svh), 86px)/.96 var(--wide); letter-spacing: -.045em; text-wrap: balance; }
+.acc-why { max-width: 56ch; font-size: clamp(18px, 1.5vw, 23px); line-height: 1.4; }
+.acc-case summary:focus-visible h3 { transform: translateX(14px); }
+.acc-case summary:focus-visible { outline-color: var(--mark); }
+.acc-case[open] summary:focus-visible { outline: 3px solid var(--ink); outline-offset: -9px; }
+.acc-case:not([open]) summary:focus-visible h3 { color: var(--mark); }
+@media (hover: hover) { .acc-case:not([open]) summary:hover h3 { color: var(--mark); transform: translateX(14px); } .acc-case:not([open]) summary:hover::after { rotate: 90deg; } }
+@media (prefers-reduced-motion: no-preference) {
+  .acc-cases[data-pressed] .acc-case[open] summary { animation: acc-slab .5s var(--out); }
+  .acc-cases[data-pressed] .acc-case[open] .acc-paper { animation: acc-lay .7s .08s var(--out) backwards; }
+}
+@keyframes acc-slab { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes acc-lay { from { transform: translateX(var(--from, 100%)); } }
+html[data-motion='still'] .acc-cases :is(summary, .acc-paper) { animation: none !important; }
+html[data-motion='still'] .acc-case :is(h3, summary::after) { transition: none; }
+
+/* Part three */
+.acc-real { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(32px, 5svh, 56px) clamp(40px, 8vw, 140px); align-content: space-between; min-height: calc(100svh - 88px); padding: clamp(84px, 12svh, 140px) var(--pad) clamp(32px, 6svh, 64px); background: var(--ink); color: #fff; }
+.acc-real h2 { grid-column: 1 / -1; max-width: 9ch; font-size: clamp(44px, min(12.4vw, 20svh), 230px); font-weight: 900; letter-spacing: -.058em; line-height: .86; color: var(--mark); }
+.acc-read > p { max-width: 54ch; font-size: clamp(18px, 1.45vw, 23px); }
+.acc-read .more { margin-top: 10px; }
+.acc-next { display: grid; justify-items: start; align-content: start; gap: 18px; max-width: 36ch; }
+/* The word does not break at its hyphen. */
+.acc-next span { white-space: nowrap; }
+.acc-real :focus-visible { outline-color: var(--mark); }
+
+/* Portrait: the tiles stand above the words, not beside them. */
+@media (max-width: 999px), (max-aspect-ratio: 1/1) {
+  .acc { --count: min(22.6vw, 24svh); }
+  .acc h1 { font-size: clamp(32px, 9.4vw, 84px); max-width: 9ch; }
+  .acc-state { gap: 28px; }
+  .acc-state > * { grid-area: auto; }
+  .acc-tiles { justify-self: start; width: min(100%, calc(50svh * var(--cols) / var(--rows))); }
+  .acc-words b { margin-bottom: .16em; }
+  .acc-words p:first-child { max-width: 30ch; }
+  .acc[data-pin='on'] .acc-field { top: calc(92px + 2 * clamp(32px, 9.4vw, 84px)); bottom: calc(clamp(24px, 4svh, 44px) + var(--count) * 1.75 + 172px); left: var(--pad); right: var(--pad); }
+  .acc-words p.acc-key { margin-top: 12px; }
+  /* The longest sentence sets the height, so the three numbers stand at the same place. */
+  .acc[data-pin='on'] .acc-words { min-height: calc(var(--count) * 1.74 + 114px); }
+}
+@media (max-width: 799px) {
+  .acc-words p.acc-key { gap: 8px 22px; font-size: 17px; }
+  .acc-key span { gap: 10px; }
+  .acc-key i { width: 26px; height: 26px; border-width: 5px; }
+  .acc-wrong { justify-content: flex-start; }
+  .acc-wrong h2 { font-size: 13vw; }
+  .acc-case[open] summary { gap: 10px; padding-bottom: 76px; }
+  .acc-case[open] h3 { font-size: 9vw; }
+  .acc-paper { margin: -52px 0 28px 16.66% !important; } .acc-case:nth-child(even) .acc-paper { margin: -52px 8.33% 0 0 !important; }
+  .acc-truth { font-size: 8.4vw; }
+  .acc-real { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .acc-real h2 { font-size: 13.4vw; line-height: .92; }
+}

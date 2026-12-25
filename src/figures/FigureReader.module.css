@@ -1,34 +1,115 @@
-.reader { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px 40px; align-items: start; font-family: var(--sans); font-size: 15px; line-height: 1.4; }
-.picture { position: relative; border: 1px solid var(--line); background: #fff; }
-.picture img { display: block; width: 100%; height: auto; }
+/* ---------- the first screen: the chart at the left, the question and its answer at the right, one button at the foot ---------- */
+/* `--tall` is the height that the bar, the switch and the foot leave for the chart, so all of it is on the screen. */
+.reader {
+  --tall: calc(100svh - 236px - var(--tabs, 0px)); --plate: clamp(46vw, calc((var(--tall) - 26px) * var(--ratio) + 24px), 58vw);
+  display: grid; grid-template-columns: var(--plate) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'plate head' 'plate side' 'run run'; gap: 0 var(--gap);
+  min-height: 100svh; padding: 84px var(--pad) clamp(18px, 3.4svh, 34px) 0;
+  reading-flow: source-order;
+}
+.reader[data-tabs] { --tabs: 62px; }
+.reader > h1 { grid-area: head; margin: 0; font: 900 min(3.65vw, 84px)/.96 var(--wide); letter-spacing: -.06em; text-wrap: balance; }
+.side { grid-area: side; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(14px, 2.6svh, 26px); padding: clamp(20px, 5svh, 56px) 0 clamp(16px, 3svh, 28px); }
+.side > p { max-width: 60ch; }
+/* The foot comes last for the keyboard too. */
+:is(.plate, .none) + * { grid-area: run; align-self: end; reading-order: 1; }
+.none { grid-area: plate; padding-left: var(--pad); font-size: 20px; }
+.none a { color: inherit; }
+
+/* ---------- the plate: it runs in from the left edge of the page ---------- */
+.plate { grid-area: plate; min-width: 0; padding-bottom: 24px; }
+.edge { border-left: 0; }
+.picture { position: relative; background: #fff; color: var(--ink); }
+.picture img { aspect-ratio: var(--ratio); display: block; width: 100%; height: auto; transition: opacity 240ms ease-out; }
 .picture svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: manipulation; }
+.picture svg:focus-visible { outline: 3px solid var(--sea); outline-offset: -3px; }
+.picture[data-zero] img { opacity: 0.12; }
+.picture[data-zero] svg { cursor: default; }
+:global(html[data-motion='still']) .picture img { transition: none; }
+/* As wide as the plate, as a map's scale is. */
+.views { --bar: var(--mark); margin: 10px 0 0; padding-left: var(--pad); }
+.views button { flex: 1 1 0; font-size: 18px; white-space: nowrap; }
+
+.cover { fill: #fff; }
+.base { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.gap, .printed { stroke: #fff; stroke-width: 5; vector-effect: non-scaling-stroke; }
+.printed { stroke: var(--ink); stroke-width: 2; }
+.end, .number { position: absolute; font: 700 16px/1 var(--wide); letter-spacing: -.03em; font-variant-numeric: tabular-nums; pointer-events: none; }
+.end { transform: translate(5px, calc(-100% - 4px)); }
+.end[data-up] { transform: translate(5px, calc(-100% - 21px)); }
+.end[data-under] { transform: translate(5px, 4px); }
+.number { transform: translate(-50%, calc(-100% - 4px)); }
 .hint { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
 .area { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .tick { stroke: var(--ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .dot { fill: var(--ink); }
-.letter { fill: var(--mark); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.letter { fill: var(--mark); font-family: var(--wide); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .read { stroke: var(--ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
-.count { fill: var(--ink); font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.count { fill: var(--ink); font-family: var(--wide); font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .cursor { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.state { margin: 10px 0; min-height: 1.4em; font-weight: 650; }
-.axis { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-bottom: 12px; }
-.axis label { display: grid; gap: 4px; font-weight: 650; }
-.axis input:not([type]), .axis input[inputmode] { background: #ffffff8c; width: 120px; height: 44px; border: 2px solid var(--ink); border-radius: 6px; padding: 0 12px; font-size: 16px; }
-.axis .box { display: flex; align-items: center; gap: 8px; height: 44px; }
-.axis .box input { width: 20px; height: 20px; accent-color: var(--ink); }
-.axis button { height: 44px; border: 0; background: none; padding: 0 6px; font-weight: 600; text-decoration: underline 2px; text-underline-offset: 5px; }
-.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 18px; margin: 0; padding-left: 26px; font-variant-numeric: tabular-nums; }
-.list i { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 1px solid var(--line); }
-.list span { color: inherit; }
-.note { margin: 10px 0 0; font-size: 14px; }
-.cut, .fair { margin: 0 0 18px; }
-.cut b { display: block; font-size: clamp(32px, 4.4vw, 66px); line-height: 1.02; font-weight: 800; letter-spacing: -0.045em; }
-.cut b:first-child { color: var(--diff); }
-.cut span { display: block; margin-top: 14px; font-size: 18px; max-width: 46ch; }
-.fair { font-size: 18px; }
-.fair b { display: block; font-size: clamp(30px, 4vw, 58px); line-height: 1.05; letter-spacing: -0.04em; }
-@media (max-width: 900px) { .reader { grid-template-columns: minmax(0, 1fr); } }
-.kinds { margin: 18px 0; padding-top: 14px; border-top: 1px solid currentColor; }
-.kinds h3 { margin: 0 0 6px; font-size: 16px; }
-.kinds p { margin: 0 0 6px; font-size: 16px; line-height: 1.45; }
-.kinds small { font-size: 14px; }
+
+/* ---------- the verdict: two numbers, each as large as what it says ---------- */
+.verdict { min-width: 0; margin: 0; }
+.cut { --full: min(13.6vw, 26svh); }
+.cut b { display: block; font: 700 clamp(22px, min(2.3vw, 4svh), 44px)/1 var(--wide); letter-spacing: -.05em; }
+.cut b > span { display: inline-block; }
+.cut strong { color: var(--mark); font-size: max(44px, calc(var(--full) * 3 / var(--long) * var(--share))); font-weight: 900; line-height: .8; letter-spacing: -.07em; white-space: nowrap; }
+.cut b:first-child > * { display: block; }
+.cut b:first-child strong { margin: .05em 0 .06em -.045em; }
+.cut b + b { margin-top: clamp(16px, 3.4svh, 42px); }
+.cut b + b strong { margin: 0 .04em; }
+.why { display: block; margin-top: clamp(16px, 3.4svh, 34px); max-width: 62ch; font-size: 16px; line-height: 1.4; text-wrap: balance; }
+.fair b { display: block; max-width: 4.8em; color: var(--mark); font: 900 clamp(48px, min(7vw, 13svh), 132px)/.9 var(--wide); letter-spacing: -.055em; }
+
+/* The next thing to do. It is large while there is nothing to read yet. */
+.state { margin: 0; font-size: 16px; line-height: 1.4; text-wrap: pretty; }
+.side > .state[data-job] { max-width: 17ch; font: 700 clamp(26px, min(2.9vw, 5svh), 52px)/1.04 var(--wide); letter-spacing: -.05em; text-wrap: balance; }
+
+/* ---------- the axis fields and the readings ---------- */
+.strip { display: flex; flex-wrap: wrap; align-items: end; gap: 20px clamp(20px, 2.6vw, 44px); }
+.value { position: relative; flex: none; display: block; width: 164px; border-bottom: 3px solid currentColor; font-weight: 600; font-size: 16px; line-height: 1.3; }
+.value i { position: absolute; left: 0; bottom: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--mark); font: 800 15px/28px var(--wide); text-align: center; pointer-events: none; }
+.value i::before { content: attr(data-mark); }
+.value input { display: block; width: 100%; height: 52px; border: 0; border-radius: 0; background: none; padding: 0 0 0 40px; outline: 0; font: 700 34px/1 var(--wide); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.value:focus-within { border-color: var(--mark); box-shadow: 0 3px 0 var(--mark); }
+.log { flex: none; display: flex; align-items: center; gap: 12px; min-height: 55px; font-weight: 600; font-size: 16px; cursor: pointer; }
+.log input { appearance: none; width: 26px; height: 26px; margin: 0; border: 3px solid currentColor; border-radius: 0; cursor: pointer; }
+.log input:checked { background: var(--mark); box-shadow: inset 0 0 0 4px var(--sea); }
+.list { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 14px 20px; margin: 0; padding: 0; list-style: none; counter-reset: bar; }
+.list li { counter-increment: bar; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.list li::before { counter-increment: none; content: counter(bar); display: inline-block; min-width: 1.05em; font-weight: 600; }
+.list i { display: inline-block; width: 18px; height: 34px; margin-right: 12px; vertical-align: -5px; border: 2px solid #fff; }
+.list b { font: 700 clamp(32px, 2.7vw, 46px)/1.1 var(--wide); letter-spacing: -.055em; }
+.note { margin: 0; font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.verdict + .estimate { margin-top: -10px; max-width: 44ch; }
+
+/* ---------- the list under the chart: names as large as headings, one open at a time ---------- */
+.rows { padding: clamp(24px, 5svh, 48px) var(--pad) 0; }
+.row { border-top: 3px solid currentColor; }
+.row:last-child { border-bottom: 3px solid currentColor; }
+.row > summary { width: 100%; min-height: clamp(64px, 9.4svh, 88px); gap: 20px; padding: 10px 0; }
+.row > summary::before { width: 26px; height: 26px; }
+.row h2 { margin: 0; font: 800 clamp(22px, 2.6vw, 44px)/1.05 var(--wide); letter-spacing: -.055em; text-wrap: balance; }
+.row[open] > summary { color: var(--mark); }
+.row > div { display: grid; justify-items: start; gap: 20px; max-width: none; padding: 4px 0 38px 46px; }
+.row > div > p { max-width: 58ch; margin: 0; text-wrap: pretty; }
+.row > div b { font-weight: 600; }
+.row > div .list { justify-self: stretch; }
+.row > div .list b { font-weight: 700; }
+
+@media (max-width: 900px) {
+  .reader { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'head' 'plate' 'side' 'run'; min-height: 0; padding: 88px 0 0; }
+  .reader > h1 { padding: 0 var(--pad) 20px; font-size: clamp(29px, 9.3vw, 84px); }
+  .plate { padding-bottom: 0; }
+  .views { padding-right: var(--pad); }
+  .side { padding: 24px var(--pad) 30px; }
+  .cut { --full: min(35vw, 18svh); }
+  .none { padding-right: var(--pad); }
+  .rows { padding-top: 40px; }
+}
+@media (max-width: 480px) {
+  .strip { column-gap: 20px; }
+  .value { flex: 1 1 40%; min-width: 0; }
+  .row > summary { gap: 14px; }
+  .row > div { padding-left: 0; }
+  .list span { display: block; margin: 2px 0 0 49px; }
+}

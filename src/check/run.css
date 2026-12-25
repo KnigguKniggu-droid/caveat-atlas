@@ -1,0 +1,10 @@
+/* The stages of a live run, three across, each with its own bar. */
+.runlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 32px; width: 100%; font-size: 16px; line-height: 22px; --bar: var(--ink); --rail: #1010102e; }
+.ledger .runlist { --bar: var(--mark); --rail: #4a4a4a; max-width: 900px; }
+.runlist li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; white-space: nowrap; }
+.runlist li:has(i)::before, .runlist i { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--bar); }
+.runlist li:has(i)::before { background: var(--rail); }
+.runlist i { transform-origin: 0 50%; transition: transform 220ms linear; }
+html[data-motion='still'] .runlist i { transition: none; }
+.runlist [data-failed] span, .runlist .whole { font-weight: 700; }
+@media (max-width: 899px) { .runlist { display: block; } .runlist li + li { margin-top: 10px; } }

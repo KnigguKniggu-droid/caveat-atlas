@@ -15,7 +15,7 @@ type Props = {
 };
 const lookup = (id: string) => loadPaper(id, AbortSignal.timeout(25_000));
 
-/** "Open a PDF": a button, and a drop on the paper pane. The file is read here and never sent. */
+/** "Open a PDF": a button, and a drop anywhere on the page. The file is read here and never sent. */
 export function OpenPdf({ paper, source, busy, onOpen }: Props) {
   const input = useRef<HTMLInputElement>(null), job = useRef<AbortController | null>(null), take = useRef<(file: File) => void>(() => {}), now = useRef(paper);
   const [note, setNote] = useState(''), [failed, setFailed] = useState(false), [reading, setReading] = useState(false), [offer, setOffer] = useState<Opened | null>(null);
@@ -56,9 +56,9 @@ export function OpenPdf({ paper, source, busy, onOpen }: Props) {
   // Another paper in the box: the note about the PDF is out of date.
   const shown = paper?.source === 'PDF'; const was = useRef(shown);
   useEffect(() => { if (was.current && !shown) { setNote(''); setOffer(null); } was.current = shown; }, [shown]);
-  // The drop zone is the paper pane. A PDF dropped beside it must not replace the page.
+  // The drop zone is the checker. A PDF dropped beside it must not replace the page.
   useEffect(() => {
-    const pane = () => document.querySelector<HTMLElement>('.paper'), holds = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files'), inside = (e: DragEvent) => !!pane()?.contains(e.target as Node);
+    const pane = () => document.querySelector<HTMLElement>('.check'), holds = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files'), inside = (e: DragEvent) => !!pane()?.contains(e.target as Node);
     const over = (e: DragEvent) => { if (!holds(e) || e.defaultPrevented) return; e.preventDefault(); e.dataTransfer!.dropEffect = inside(e) ? 'copy' : 'none'; pane()?.classList.toggle(css.drop, inside(e)); };
     const leave = (e: DragEvent) => { if (!e.relatedTarget) pane()?.classList.remove(css.drop); };
     const drop = (e: DragEvent) => { if (!holds(e) || e.defaultPrevented) return; e.preventDefault(); pane()?.classList.remove(css.drop); const file = e.dataTransfer!.files[0]; if (file && inside(e)) take.current(file); };
@@ -70,11 +70,11 @@ export function OpenPdf({ paper, source, busy, onOpen }: Props) {
   return (
     <div className={css.row}>
       {only && <p>Have the PDF?</p>}
-      <button type="button" className={css.open} disabled={busy} aria-disabled={reading} onClick={() => { if (!reading) input.current?.click(); /* it keeps the focus while we read */ }}>{only ? 'Open it here' : 'Open a PDF'}</button>
+      <button type="button" className="quiet" disabled={busy} aria-disabled={reading} onClick={() => { if (!reading) input.current?.click(); /* it keeps the focus while we read */ }}>{only ? 'Open it here' : 'Open a PDF'}</button>
       <input ref={input} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF of the paper" onChange={e => { const file = e.target.files?.[0]; if (file) void open(file); }} />
       {only && <p>It stays on this device.</p>}
       <p role="status" className={failed ? css.error : undefined}>{note}</p>
-      {offer && <button type="button" className={css.open} disabled={busy} onClick={() => void facts(offer)}>Look up {offer.doi} for the title and a retraction</button>}
+      {offer && <button type="button" className="quiet" disabled={busy} onClick={() => void facts(offer)}>Look up {offer.doi} for the title and a retraction</button>}
     </div>
   );
 }

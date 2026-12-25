@@ -54,4 +54,4 @@ export async function loadPaper(id: string, signal?: AbortSignal): Promise<Paper
 }
 
 /** Licences that clearly let us show the whole text. For any other paper we show only the sentences we used. */
-export const mayShow = (paper: Paper) => paper.coverage !== 'full-text' || /^(?:CC0|CC BY(?:-NC)?(?:-SA)?)(?:\s|$)/i.test(paper.licence ?? '');
+export const mayShow = (paper: Pick<Paper, 'coverage' | 'licence'>) => paper.coverage !== 'full-text' || /^(?:CC0|CC BY(?:-NC)?(?:-SA)?)(?:\s|$)/i.test(paper.licence ?? '');

@@ -8,14 +8,14 @@ const press = (page, label) => page.evaluate(label => { const b = [...document.q
 const fill = async (page, selector, value) => { await page.focus(selector); await page.$eval(selector, e => e.select()); await page.keyboard.press('Backspace'); await page.evaluate((s, v) => { document.querySelector(s).focus(); document.execCommand('insertText', false, v); }, selector, value); };
 const done = page => until(page, () => /^Checked on this device/.test(document.querySelector('.state').textContent));
 
-async function flow(name, run, setup = async () => {}) {
+async function flow(name, run, setup = async () => {}, path = '/check') {
   const context = await browser.createBrowserContext(), page = await context.newPage(), errors = [], t0 = Date.now();
   await page.setViewport({ width: 1440, height: 900 });
   page.on('console', m => m.type() === 'error' && !/status of 404/.test(m.text()) && errors.push(m.text())); // the unknown DOI answers 404 on purpose
   page.on('pageerror', e => errors.push(e.message));
   try {
     await setup(page);
-    await page.goto(base, { waitUntil: 'load' });
+    await page.goto(new URL(path, base).href, { waitUntil: 'load' });
     const note = await run(page, errors);
     results.push(true); console.log('PASS', name, `${Date.now() - t0} ms`, note ?? '');
     if (errors.length) { results.push(false); console.log('FAIL console', name, errors.slice(0, 3)); }
@@ -62,7 +62,18 @@ await Promise.all([
   flow('compare papers, then open one', async page => {
     await press(page, 'Find papers for this claim'); await until(page, () => /^Checked \d+ papers/.test(document.querySelector('.run p').textContent), null, 55_000);
     const note = await text(page, '.run p'); await page.click('.compare tbody a'); await done(page); await until(page, () => scrollY < 5, null, 3_000); return note.slice(0, 60);
+  }, undefined, '/compare'),
+  flow('the claim and its result stay while the visitor looks at other pages', async page => {
+    await press(page, '16:8 fasting'); await until(page, () => /fasting/.test(document.querySelector('.words').textContent));
+    const found = await text(page, '.verdict h2'), to = path => page.evaluate(p => document.querySelector(`nav a[href='${p}']`).click(), path);
+    await to('/compare'); await until(page, () => /fasting/.test(document.querySelector('.compare-claim textarea')?.value ?? ''), null, 5_000);
+    await to('/graphs'); await until(page, () => document.querySelector('#figures'), null, 5_000);
+    await to('/check'); await until(page, () => document.querySelector('.verdict h2'), null, 5_000); expect(found === await text(page, '.verdict h2'), 'another result'); return found;
   }),
+  flow('links from the time of one page still work', async page => {
+    for (const [old, now] of [['/#compare', '/compare'], ['/#figures', '/graphs'], ['/#example=fasting', '/check']]) { await page.goto(new URL(old, base).href, { waitUntil: 'load' }); await until(page, p => location.pathname === p, now, 5_000); }
+    await until(page, () => /fasting/.test(document.querySelector('.words').textContent), null, 5_000);
+  }, undefined, '/'),
 ]);
 await browser.close();
 if (results.includes(false)) process.exit(1);
