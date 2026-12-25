@@ -18,16 +18,15 @@ export const TEST: [string, number, number, number, number, number, number][] = 
   ['Value', 0, 0, 14, 15, 0, 26],
 ];
 
-/** The daily GitHub job, .github/workflows/upkeep.yml, on 60 random papers. */
+/** The daily GitHub job, .github/workflows/upkeep.yml: all four runs since we froze the rules, 60 random papers each. The last one, 51844851588, ran on the version after the third blind test: 60 of 60, 6 of 6, 3 of 3, 9 of 9, 58 of 59. Runs before: 51833274529, 51837248030, 51838045606. */
 export const DAILY = {
-  run: 'https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51833274529',
-  papers: 60,
+  papers: 240,
   rows: [
-    ['The paper’s own finding is not called Different', 60, 60],
-    ['A reversed finding gets a warning', 11, 13],
-    ['A denied finding gets a warning', 5, 6],
-    ['Swapped people or animals are not called Same', 6, 6],
-    ['The wrong paper matches at most one condition', 57, 57],
+    ['The paper’s own finding is not called Different', 239, 240],
+    ['A reversed finding gets a warning', 35, 43],
+    ['A denied finding gets a warning', 14, 20],
+    ['Swapped people or animals are not called Same', 34, 37],
+    ['The wrong paper matches at most one condition', 230, 231],
   ] as [string, number, number][],
 };
 

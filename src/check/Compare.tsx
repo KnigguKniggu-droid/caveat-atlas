@@ -5,6 +5,7 @@ import { comparePapers, type Line } from './papers';
 import { copyTable, evidence } from './evidence';
 import first from './first-comparison.json';
 import { KEYS, LABELS, STATUS, type ConditionKey, type Row } from './types';
+import { foreign } from './unread';
 
 const SAVED = first as unknown as { claim: string; saved: { date: string }; lines: Line[] };
 
@@ -17,6 +18,7 @@ export function Compare({ claim }: { claim: string }) {
 
   const run = async () => {
     const mine = (abort.current = new AbortController()), text = claim.trim();
+    if (foreign(text)) { setMessage('This check reads English claims only.'); return; }
     setBusy(true); setMessage('Searching Europe PMC, OpenAlex, arXiv, DOAJ and ERIC'); setTable({ claim: text, lines: [] });
     try {
       const t0 = performance.now();
@@ -58,7 +60,7 @@ export function Compare({ claim }: { claim: string }) {
                   {line.retracted && <strong>Retracted</strong>}
                 </th>
                 {line.state === 'done' ? named.map(k => <Cell key={k} name={LABELS[k].name} row={line.rows?.find(r => r.key === k)} />)
-                  : <td colSpan={Math.max(1, named.length)} data-status="waiting">{line.state === 'failed' ? line.error : line.state === 'reading' ? 'Reading' : 'Opening'}</td>}
+                  : <td colSpan={Math.max(1, named.length)} data-status="waiting">{line.state === 'failed' ? line.error : !busy ? 'Not checked' : line.state === 'reading' ? 'Reading' : 'Opening'}</td>}
               </tr>
             ))}
           </tbody>

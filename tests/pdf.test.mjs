@@ -64,3 +64,16 @@ test('facts from a lookup are used only for the same paper', () => {
 test('each failure has its own message', () => {
   const say = name => pdfError(Object.assign(new Error('x'), { name })); assert.match(say('PasswordException'), /password/); assert.match(say('InvalidPDFException'), /damaged/); assert.match(say('TypeError'), /could not read/);
 });
+
+test('a raised exponent keeps every digit, also when the page stores the minus and the number apart', () => {
+  const small = (str, x, y) => item(str, x, y, { size: 7, width: str.length * 3.5 }), line = [item('The strain had a peak of 1.0 \u00d7 10', 50, 652, { width: 180 }), small('\u2212', 230, 656), small('21', 233.5, 656), item('in both detectors.', 243, 652, { width: 90 })];
+  const got = sentences([{ box, items: [...column([...LEFT.slice(0, 3), '*Results'], 50), ...line] }]).join(' '); assert.ok(got.includes('1.0 \u00d7 10\u207b\u00b2\u00b9'), got);
+});
+test('errors printed one above the other stay in the sentence', () => {
+  const small = (str, x, y) => item(str, x, y, { size: 7, width: str.length * 3.5 });
+  const line = [item('The masses are 36', 50, 652, { width: 85 }), small('\u00fe', 135, 656), small('5', 139, 656), small('\u2212', 135, 649), small('4', 139, 649), item('and 29', 146, 652, { width: 30 }), small('+', 176, 656), small('160', 180, 656), small('\u2212', 176, 649), small('0', 180, 649), small('.', 183.5, 649), small('5', 185, 649), item('suns in the frame of', 193, 652, { width: 97 }), item('the source of the signal.', 50, 640, { width: 120 })];
+  const got = sentences([{ box, items: [...column([...LEFT.slice(0, 3), '*Results'], 50), ...line] }]).join(' '); assert.ok(got.includes('The masses are 36\u207a\u2075 \u22124 and 29\u207a\u00b9\u2076\u2070 \u22120.5 suns in the frame of the source of the signal.'), got);
+});
+test('a line of the text that we cannot read leaves a visible mark in the sentence', () => {
+  const got = sentences([{ box, items: [...column([...LEFT.slice(0, 3), '*Methods', 'We scale the products of the queries and the keys by'], 50), item('dk', 130, 638, { size: 16, width: 14 }), item('before the softmax function in every layer.', 50, 620, { width: 200 })] }]).join(' '); assert.ok(got.includes('keys by [\u2026] before the softmax'), got);
+});

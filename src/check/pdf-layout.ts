@@ -9,7 +9,9 @@ type Bit = { text: string; x: number; y: number; end: number; size: number; font
 type Line = { page: number; column: string; left: number; right: number; x: number; end: number; y: number; size: number; font: string; own: number; cells: number; text: string; high: number; label: string };
 
 const LIGATURES: Record<string, string> = { '\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl', '\ufb03': 'ffi', '\ufb04': 'ffl', '\ufb05': 'st', '\ufb06': 'st' };
-const HIGH: Record<string, string> = { '0': '\u2070', '1': '\u00b9', '2': '\u00b2', '3': '\u00b3', '4': '\u2074', '5': '\u2075', '6': '\u2076', '7': '\u2077', '8': '\u2078', '9': '\u2079', '+': '\u207a', '-': '\u207b', '\u2212': '\u207b', '\u2013': '\u207b' };
+const HIGH: Record<string, string> = { '\u00fe': '\u207a', '0': '\u2070', '1': '\u00b9', '2': '\u00b2', '3': '\u00b3', '4': '\u2074', '5': '\u2075', '6': '\u2076', '7': '\u2077', '8': '\u2078', '9': '\u2079', '+': '\u207a', '-': '\u207b', '\u2212': '\u207b', '\u2013': '\u207b', '.': '\u00b7' };
+/** The text before ends in a raised sign or a raised number with a point: "10\u207b" waits for its "12", and "D\u2070" for its ".5". */
+const RAISED = /[\u207a\u207b][\u2070\u00b9\u00b2\u00b3\u2074-\u2079]?$|[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]\u00b7$/u;
 const UNIT = /(?:10|[\s(/\u00b7\u22c5*\d](?:[kcdm\u03bc\u00b5n]?[mgLlsMh]|kg|min|day|year|week)|(?<!\p{L})(?:[^\P{L}aAI]|[\u03b7\u03c9\u03b5\u0190]\s?\p{L})|\p{Script=Greek}|\b(?:BF|CI))$/u;
 /** Some PDFs draw a sign, often a minus, without saying which one. We show this mark and never guess. */
 export const NO_TEXT = '\ufffd';
@@ -50,15 +52,18 @@ function rows(page: Page, at: number, signs: Set<string>): Line[] {
     if (last) {
       const small = size < tall * 0.86, gap = x - last.end, most = Math.max(size, tall), dy = y - base;
       const near = small ? dy > -0.5 * tall && dy < 0.75 * tall : Math.abs(dy) < 0.25 * most || (tall < size * 0.86 && dy > -0.75 * size && dy < 0.5 * size);
-      if (!near || gap > 1.6 * most || gap < -0.6 * most) flush();
+      // Errors printed one above the other, 36 +5 -4: the lower number starts again where the upper one started.
+      let first = cur.length; while (first && cur[first - 1].size < tall * 0.86) first--;
+      const stacked = small && dy < 0 && gap < -0.4 * size && first < cur.length && x >= cur[first].x - 2;
+      if (!near || gap > 1.6 * most || (gap < -0.6 * most && !stacked)) flush();
       else {
-        const prior = cur.map(z => z.text).join(''), raised = small && dy > 0.18 * tall && /^[\s\d,;.\u2013\u2212+-]+$/.test(bit.text);
+        const prior = cur.map(z => z.text).join(''), raised = small && dy > 0.18 * tall && /^[\s\d,;.\u2013\u2212+\u00fe-]+$/.test(bit.text); // some journal fonts store a plus sign as \u00fe
         if (raised) {
-          const text = bit.text.trim(), power = UNIT.test(prior.trimEnd()) && /^[-+\u2212\u2013]?\d{1,2}$/.test(text) || /^[-+\u2212\u2013]$/.test(text) || (/^\d$/.test(text) && /[\u207a\u207b]$/.test(prior)) || (/^[23]$/.test(text) && /(?<!\p{L})(?:I|ft|yd|mi)$/u.test(prior.trimEnd())); // I\u00b2 of a meta-analysis
+          const text = bit.text.trim(), power = UNIT.test(prior.trimEnd()) && /^[-+\u2212\u2013]?\d{1,2}(?:\.\d{1,2})?$/.test(text) || /^[-+\u2212\u2013\u00fe]$/.test(text) || (/^(?:\d{1,3}(?:\.\d{1,2})?|\d{0,2}\.\d{0,2})$/.test(text) && RAISED.test(prior)) || (/^\.\d{0,2}$/.test(text) && gap < 0.1 * tall && /[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]$/.test(prior)) || (/^[23]$/.test(text) && /(?<!\p{L})(?:I|ft|yd|mi)$/u.test(prior.trimEnd())); // I\u00b2 of a meta-analysis
           if (!power) { last.end = Math.max(last.end, bit.end); space = space || /\s$/.test(bit.text); continue; }
           bit.text = [...text].map(z => HIGH[z] ?? z).join('');
         }
-        if ((space || gap > 0.17 * Math.min(size, tall || size)) && !/\s$/.test(prior) && !/^\s/.test(bit.text) && !raised) bit.text = ` ${bit.text}`;
+        if ((space || stacked || gap > 0.17 * Math.min(size, tall || size)) && !/\s$/.test(prior) && !/^\s/.test(bit.text) && !raised) bit.text = ` ${bit.text}`;
         cur.push(bit); if (!small) { base = y; tall = Math.max(tall, size); } space = false; continue;
       }
     }
@@ -190,7 +195,7 @@ export function layout(pages: Page[]): { sections: Section[]; front: string; wor
   for (const size of prose) { const by = new Map<string, number>(); for (const l of full) if (l.size === size) add(by, l.font, l.text.length); const font = most(by); if (font) plain.add(font); }
 
   type Part = { title: string; type: Kind; paragraphs: string[]; looks: string };
-  const parts: Part[] = []; let part: Part = { title: '', type: 'other', paragraphs: [], looks: '' }, closed = true, last: Line | null = null, skip: 'front' | 'back' | '' = 'front', caption: Line | null = null, title: Line | null = null, inner = 0, notes = '', rank = 0; // the size of the main headings
+  const parts: Part[] = []; let part: Part = { title: '', type: 'other', paragraphs: [], looks: '' }, closed = true, last: Line | null = null, skip: 'front' | 'back' | '' = 'front', caption: Line | null = null, title: Line | null = null, inner = 0, notes = '', rank = 0, lost: Line | null = null; // the size of the main headings
   let base: Kind = 'other', abstract: { page: number; size: number; font: string; column: string } | null = null, afterAbstract = false; const looks = new Set<string>();
   const look = (l: Line) => `${l.font}|${l.size}|${l.text === l.text.toUpperCase()}`;
   const begin = (heading: string, type: Kind, l: Line) => { part = { title: heading, type, paragraphs: [], looks: look(l) }; parts.push(part); closed = true; last = null; caption = null; };
@@ -234,7 +239,7 @@ export function layout(pages: Page[]): { sections: Section[]; front: string; wor
       if (same && (l.cells || Math.abs(l.size - caption.size) < 0.3 && (Math.abs(caption.size - body) > 0.3 || !plain.has(l.font)) || (l.size < body - 0.3 && !(prose.has(l.size) && plain.has(l.font) && Math.abs(l.size - caption.size) > 0.3)) || (Math.abs(caption.size - body) <= 0.3 && caption.y - l.y < body * 1.5))) { if (Math.abs(caption.size - l.size) < 0.3) caption = { ...caption, y: l.y }; return; }
       caption = null;
     }
-    if (!fits || l.cells > 1 || (l.cells && !plain.has(l.font))) return;
+    if (!fits || l.cells > 1 || (l.cells && !plain.has(l.font))) { lost = l; return; }
     if (main && weightOf(part) + parts.filter(p => p.type === 'abstract' && p !== part).reduce((n, p) => n + weightOf(p), 0) > 450 && closed && (Math.abs(l.size - main.size) > 0.35 || (l.font !== main.font && plain.has(l.font) && !plain.has(main.font)) || (l.column !== main.column && main.column.endsWith('x') && !l.column.endsWith('x')))) { base = 'intro'; begin('', 'intro', l); afterAbstract = true; }
 
     // A short line in another typeface, after a finished sentence, is a heading inside the section.
@@ -251,8 +256,10 @@ export function layout(pages: Page[]): { sections: Section[]; front: string; wor
     if (part.type === 'abstract' && l.label !== l.text && l.label.length < 42 && LABEL.test(l.label)) { begin(l.label.replace(/[\s:.]+$/, ''), 'abstract', l); l = { ...l, text: l.text.slice(l.label.length).replace(/^[\s:.\u2014-]+/, '') }; if (!l.text) return; }
     title = null;
     const gap = last && last.page === l.page && last.column === l.column ? last.y - l.y : 0, fresh = closed && (!last || l.x > l.left + l.size * 0.6 || gap > l.size * 1.75 || last.end < last.right - last.size * 3);
-    if (fresh || !part.paragraphs.length) part.paragraphs.push(l.text); else part.paragraphs.push(joinLines(part.paragraphs.pop()!, l.text, words));
-    closed = ended(l.text); last = l;
+    // A line of the text itself that we could not read, such as stacked errors in a formula: the sentence goes on after a visible mark.
+    const hole = !closed && lost && last && lost.page === l.page && lost.column === l.column && lost.y < last.y + l.size * 0.7 && lost.y > l.y - l.size * 0.7 && gap < l.size * 4.5;
+    if (fresh || !part.paragraphs.length) part.paragraphs.push(l.text); else part.paragraphs.push(hole ? `${part.paragraphs.pop()!} […] ${l.text}` : joinLines(part.paragraphs.pop()!, l.text, words));
+    closed = ended(l.text); last = l; lost = null;
   });
 
   // Some journals print the abstract without a heading: it is the first long paragraph before the first section.
