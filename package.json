@@ -1,0 +1,33 @@
+{
+  "name": "caveat-atlas",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Checks whether a study's conditions match the claim that cites it.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "engine": "node engine/build.mjs",
+    "dev": "npm run engine && next dev",
+    "build": "npm run engine && next build",
+    "start": "next start",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.2.5",
+    "@fontsource/stix-two-text": "^5.2.5",
+    "@huggingface/tokenizers": "^0.2.0",
+    "next": "16.4.6",
+    "onnxruntime-web": "^1.31.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

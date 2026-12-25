@@ -1,0 +1,13 @@
+!.env.example
+*.log
+*.tsbuildinfo
+.env*
+.next/
+.vercel/
+dev.pid
+next-env.d.ts
+node_modules/
+public/engine/
+public/models/
+public/vendor/
+shots/
