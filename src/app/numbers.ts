@@ -1,15 +1,18 @@
 // Every test number the page shows. The page only lays them out, so a new design cannot change a number and a new test needs no new design.
 
-/** Sealed test C: 42 claims on 14 open-access papers, run once on the engine at tag engine-freeze. */
-export const SEALED = { claims: 42, papers: 14, tag: 'engine-freeze', different: [12, 13], same: [66, 80], found: [12, 47] } as const;
+/** Two sealed tests of 42 claims on 14 open-access papers each, with no paper in both. Each ran once on the engine rules at tag engine-freeze. First 12 of 13, 66 of 80, 12 of 47; then 8 of 9, 60 of 70, 8 of 39. */
+export const SEALED = { claims: 84, papers: 28, tag: 'engine-freeze', different: [20, 22], same: [126, 150], found: [20, 86] } as const;
 
-/** The same test by condition: right and said for Different, right and said for Same, real differences found and present. */
+/** New rules that we wrote between the two tests: real differences found on our own practice claims, then in the second sealed test. The old rules found 8 of the same 39, so the new ones are not in the app. */
+export const REJECTED = { practice: [75, 108], sealed: [7, 39], old: [8, 39] } as const;
+
+/** Both tests by condition: right and said for Different, right and said for Same, real differences found and present. */
 export const TEST: [string, number, number, number, number, number, number][] = [
-  ['Who or what', 7, 7, 20, 21, 7, 13],
-  ['Method', 0, 1, 13, 18, 0, 10],
-  ['Setting', 3, 3, 11, 16, 3, 8],
-  ['Measure', 2, 2, 17, 20, 2, 8],
-  ['Value', 0, 0, 5, 5, 0, 8],
+  ['Who or what', 10, 10, 41, 45, 10, 23],
+  ['Method', 1, 2, 22, 29, 1, 18],
+  ['Setting', 6, 7, 26, 34, 6, 15],
+  ['Measure', 3, 3, 26, 31, 3, 13],
+  ['Value', 0, 0, 11, 11, 0, 17],
 ];
 
 /** The daily GitHub job, .github/workflows/upkeep.yml, on 60 random papers. */

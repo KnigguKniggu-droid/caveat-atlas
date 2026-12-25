@@ -1,15 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CHECKED, NEXT, READY, hasCard, remember, remembered, where, type Where } from './card';
 import { engine } from './engine';
 import { example, EXAMPLES, FIRST, type Example, type ExampleLink } from './examples';
 import { caveat, signed } from './caveat';
 import { report } from './report';
 import { loadPaper } from './load';
+import { OpenPdf } from './OpenPdf';
 import { PaperSheet, Quoted } from './PaperSheet';
 import { findId, isPasted, isTitle } from './pasted';
-import { foreign, offTopic, unread } from './unread';
+import { foreign, nowhere, offTopic, unread } from './unread';
 import { headline, opensFirst, unrelated, verify } from './verify';
 import { KEYS, LABELS, STATUS, type ConditionKey, type Note, type Paper, type Progress, type Result, type Row } from './types';
 
@@ -33,6 +34,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
   const [card, setCard] = useState<{ found: boolean; on: boolean; works: boolean }>({ found: false, on: false, works: false });
   const abort = useRef<AbortController | null>(null);
   const run = useRef(0);
+  const pdf = useRef<Paper | null>(null); // the text of an open PDF, used until the Paper box changes
   const field = useRef<HTMLTextAreaElement>(null);
   const go = useRef<HTMLButtonElement>(null);
   const band = useRef<HTMLHeadingElement>(null);
@@ -60,6 +62,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
 
   const busy = phase === 'paper' || phase === 'models' || phase === 'check';
   const show = (x: Example, note = '') => {
+    pdf.current = null;
     setClaim(x.claim); setSource(x.paperId); setPaper(x.paper); setResult(x.result); setOrigin(saved(x));
     setPhase('done'); setMessage(note); setEditing(false); setActive(lead(x.result.rows));
   };
@@ -67,13 +70,13 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
   const start = useCallback(async (nextClaim: string, nextSource: string) => {
     const text = nextClaim.trim(), id = nextSource.trim();
     if (text.length < 12) { setMessage('Write one full claim, at least 12 characters.'); setPhase('error'); setEditing(true); return; }
-    if (!id) { setMessage('Add a DOI, a PMC number or the text of the paper.'); setPhase('error'); return; }
+    if (!id && !pdf.current) { setMessage('Add a DOI, a PMC number or the text of the paper.'); setPhase('error'); return; }
     const mine = ++run.current;
     abort.current?.abort(); abort.current = new AbortController();
-    const known = EXAMPLES.find(x => x.paperId === id);
+    const known = pdf.current ? undefined : EXAMPLES.find(x => x.paperId === id);
     setClaim(text); setEditing(false); setMessage(''); setResult(null); setActive(null); setPhase('paper');
     try {
-      const found = known ? (await example(known.slug)).paper : await loadPaper(id, AbortSignal.any([abort.current.signal, AbortSignal.timeout(25_000)]));
+      const found = pdf.current ?? (known ? (await example(known.slug)).paper : await loadPaper(id, AbortSignal.any([abort.current.signal, AbortSignal.timeout(25_000)])));
       if (mine !== run.current) return;
       setPaper(found); setPhase(engine.ready ? 'check' : 'models'); if (!engine.ready) setModels('loading');
       const raw = await engine.check(text, found, p => { if (mine === run.current) { setProgress(p); setPhase(p.step === 'models' ? 'models' : 'check'); } });
@@ -99,7 +102,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
     const read = () => {
       const shared = new URLSearchParams(location.hash.slice(1)), c = shared.get('claim'), p = shared.get('paper');
       if (!c || !p) return;
-      setSource(p.slice(0, 200)); scrollTo({ top: 0 });
+      pdf.current = null; setSource(p.slice(0, 200)); scrollTo({ top: 0 });
       // A phone waits for a press before it downloads the models.
       if (matchMedia('(pointer: coarse)').matches) { run.current++; abort.current?.abort(); setClaim(c.slice(0, 300)); setPaper(null); setResult(null); setPhase('idle'); } else void start(c.slice(0, 300), p.slice(0, 200));
     };
@@ -145,12 +148,13 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
         )}
         <form className="source" onSubmit={e => { e.preventDefault(); void start(claim, source); }}>
           <label htmlFor="paper">Paper</label>
-          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, link, title or pasted text" onFocus={e => { const box = e.target; requestAnimationFrame(() => document.activeElement === box && box.select()); /* select() also takes the focus back */ }}
-            onChange={e => { setSource(e.target.value); setPaper(null); setActive(null); clear(); }}
+          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder={pdf.current ? 'Your PDF is open' : 'DOI, link, title or pasted text'} onFocus={e => { const box = e.target; requestAnimationFrame(() => document.activeElement === box && box.select()); /* select() also takes the focus back */ }}
+            onChange={e => { pdf.current = null; setSource(e.target.value); setPaper(null); setActive(null); clear(); }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void start(claim, source); } }} />
           {busy ? <button key="stop" type="button" className="go" onClick={stop}>Stop</button> : <button key="run" ref={go} type="submit" className="go">{result && origin.kind === 'saved' ? 'Run it live' : 'Check conditions'}</button>}
           {!busy && !editing && result && <button type="button" className="quiet" onClick={edit}>Edit claim</button>}
         </form>
+        <OpenPdf paper={paper} source={source} busy={busy} onOpen={(text, id) => { pdf.current = text; setSource(id); setPaper(text); void start(claim, id); }} />
         <p className="state" role="status">{status({ phase, progress, models, message, origin, source, result, claim, abstract: paper?.coverage === 'abstract', on: where(card.on, card.works) })}</p>
         {(card.found || card.on) && (
           <label className="card">
@@ -173,8 +177,8 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
           {!note && backwards && <p className="note">Your claim says &ldquo;{backwards.words}&rdquo;. A sentence in the paper may point the other way. Read it below.</p>}
           {!note && !backwards && rows.some(r => r.status === 'same') && <p className="note">No red does not mean no problem. The check misses many real differences, so read the quotes.</p>}
           {note && paper && <Copy label="Copy the caveat" text={() => signed(note, paper)} />}
-          {result && paper && <Copy label="Copy full report" text={() => report({ claim, paper, result, link: isPasted(source) ? location.origin : link(), date: new Date().toLocaleDateString('en-US', { dateStyle: 'long' }) })} title="Every condition with its quote, and the reference as BibTeX." />}
-          {result && !isPasted(source) && <Copy label="Copy link" text={link} title="The link contains your claim." />}
+          {result && paper && <Copy label="Copy full report" text={() => report({ claim, paper, result, link: isPasted(source) || !source ? location.origin : link(), date: new Date().toLocaleDateString('en-US', { dateStyle: 'long' }) })} title="Every condition with its quote, and the reference as BibTeX." />}
+          {result && source && !isPasted(source) && <Copy label="Copy link" text={link} title="The link contains your claim." />}
         </div>
         <ol style={{ '--cols': KEYS.map(k => { const r = rows.find(x => x.key === k); return r?.status === 'not-in-claim' ? 'minmax(118px, 0.5fr)' : 'minmax(0, 1.5fr)'; }).join(' ') } as React.CSSProperties}>
           {KEYS.map(key => {
@@ -193,14 +197,15 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
             );
           })}
         </ol>
-        {result && <Notes notes={result.notes} skipped={unread(claim, rows, result.notes.map(n => n.words))} wrong={unrelated(rows) || (!!paper && rows.filter(r => r.status === 'same').length < 2 && offTopic(claim, paper))} peer={EXAMPLES.find(x => x.paperId === source && x.claim === claim)?.peer} />}
+        {result && <Notes notes={result.notes} skipped={unread(claim, rows, result.notes.map(n => n.words))} gone={paper && !foreign(claim) ? nowhere(claim, rows, paper) : []} part={paper?.coverage === 'abstract' ? 'the abstract' : 'this paper'} wrong={unrelated(rows) || (!!paper && rows.filter(r => r.status === 'same').length < 2 && offTopic(claim, paper))} peer={EXAMPLES.find(x => x.paperId === source && x.claim === claim)?.peer} />}
       </section>
     </main>
   );
 }
 
-function Notes({ notes, skipped, wrong, peer }: { notes: Note[]; skipped: string[]; wrong: boolean; peer?: ExampleLink['peer'] }) {
-  if (!notes.length && !skipped.length && !wrong && !peer) return null;
+function Notes({ notes, skipped, gone, part, wrong, peer }: { notes: Note[]; skipped: string[]; gone: string[]; part: string; wrong: boolean; peer?: ExampleLink['peer'] }) {
+  if (!notes.length && !skipped.length && !gone.length && !wrong && !peer) return null;
+  const rest = skipped.filter(w => !gone.includes(w));
   return (
     <ul className="notes">
       {wrong && <li><b>Check the paper.</b> Few of the claim&rsquo;s words fit it, so this may not be the paper the claim cites.</li>}
@@ -215,7 +220,8 @@ function Notes({ notes, skipped, wrong, peer }: { notes: Note[]; skipped: string
           {n.kind === 'review' && <><b>Review.</b> The paper says &ldquo;{n.quote}&rdquo;. It pools other studies, so conditions can vary between them.</>}
         </li>
       ))}
-      {skipped.length > 0 && <li><b>Words we did not check:</b> {skipped.join(', ')}.</li>}
+      {gone.length > 0 && <li><b>Not found in {part}:</b> {gone.map((w, i) => <Fragment key={w}>{i > 0 && ', '}&ldquo;{w}&rdquo;</Fragment>)}. The text never uses {gone.length === 1 ? 'this word' : 'these words'}. It may say it in another way, so look before you cite.</li>}
+      {rest.length > 0 && <li><b>Words we did not check:</b> {rest.join(', ')}.</li>}
     </ul>
   );
 }

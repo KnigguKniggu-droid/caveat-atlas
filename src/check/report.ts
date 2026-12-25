@@ -70,13 +70,13 @@ export function bibtex(paper: Paper) {
 
 /** The whole check as Markdown: for a review, a grade note or a lab book. */
 export function report({ claim, paper, result, link, date }: { claim: string; paper: Paper; result: Result; link: string; date: string }) {
-  const rows = result.rows.filter(r => r.claim), text = caveat(result.rows, paper), pasted = paper.coverage === 'pasted';
+  const rows = result.rows.filter(r => r.claim), text = caveat(result.rows, paper), own = paper.source === 'PDF', pasted = paper.coverage === 'pasted' && !paper.doi;
   const where = [paper.authors, paper.journal, paper.year].filter(Boolean).join(', '), url = (paper.doi ? `https://doi.org/${paper.doi}` : paper.url).replace(/[<>|\s]/g, encodeURIComponent);
-  const read = pasted ? 'pasted text' : paper.coverage === 'abstract' ? 'abstract only' : 'open full text', more = paper.truncated ? ' The text was cut because it is very long.' : paper.coverage === 'abstract' ? ' The full paper may say more.' : '';
+  const read = own ? 'a PDF that the reader opened' : pasted ? 'pasted text' : paper.coverage === 'abstract' ? 'abstract only' : 'open full text', more = paper.truncated ? ' The text was cut because it is very long.' : paper.coverage === 'abstract' ? ' The full paper may say more.' : '';
   return [
     '# Citation check', '',
     `**Claim:** ${cell(claim)}`, '',
-    `**Paper:** ${pasted ? 'pasted text, so this report has no reference.' : `${cell(unstop(paper.title))}${where ? ` (${cell(where)})` : ''}. ${url}`}`, '',
+    `**Paper:** ${pasted ? `${own ? `the PDF “${cell(paper.title)}”` : 'pasted text'}, so this report has no reference.` : `${cell(unstop(paper.title))}${where ? ` (${cell(where)})` : ''}. ${url}`}`, '',
     `**Text read:** ${read}, ${result.sentences} sentence${result.sentences === 1 ? '' : 's'}${paper.coverage === 'full-text' && /^arXiv /.test(paper.source) ? ` from the ${paper.source}` : ''}.${more}${paper.retracted ? ' **This paper has been retracted.**' : paper.retracted === false ? ' No retraction notice found.' : ' We could not look up a retraction.'}`, '',
     '| Condition | The claim says | The paper says | Mark |', '| --- | --- | --- | --- |',
     ...rows.map(r => `| ${LABELS[r.key].name} | ${cell(r.claim!.text)} | ${r.paper ? `“${cell(r.paper.quote)}”${r.paper.section ? ` (${cell(r.paper.section)})` : ''}` : 'No clear sentence found'} | **${STATUS[r.status]}** |`), '',

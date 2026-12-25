@@ -98,27 +98,31 @@ The first `npm run dev` downloads two AI models (110 MB) and their graphics card
 | `src/app/api/` | The server routes that fetch papers and figures, and search |
 | `tests/` | Unit tests |
 
-**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number, or the title of a BibTeX entry that has no DOI. One pasted line in the Paper box counts as a title. The server asks Crossref for the DOI of a title, and asks Europe PMC and OpenAlex if Crossref has no exact match. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
+**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number, or the title of a BibTeX entry that has no DOI. One pasted line in the Paper box counts as a title. The server asks Crossref for the DOI of a title, and asks Europe PMC and OpenAlex if Crossref has no exact match. When you search for papers, the claim goes through the server to Europe PMC, OpenAlex, arXiv, DOAJ and ERIC. When you open a PDF, it is read in your browser. The file and its text are never sent. If you press "Look up", only the DOI is sent. There are no accounts, no analytics and no database. A link you copy contains your claim.
 
 ## How often is it right?
 
-We froze the engine ([tag `engine-freeze`](https://github.com/KnigguKniggu-droid/caveat-atlas/tree/engine-freeze)) and ran it once on 42 new claims about 14 open-access papers.
+We froze the engine ([tag `engine-freeze`](https://github.com/KnigguKniggu-droid/caveat-atlas/tree/engine-freeze)) and tested it blind twice, on 84 new claims about 28 open-access papers. Each set ran once on this engine.
 
-- **12 of 13** times it said Different, it was right.
-- **66 of 80** times it said Same, it was right.
-- **12 of 47** real differences were found. It misses most of them, so no red does not mean no problem.
+- **20 of 22** times it said Different, it was right.
+- **126 of 150** times it said Same, it was right.
+- **20 of 86** real differences were found. It misses most of them, so no red does not mean no problem.
 
 | Condition | Different, right | Same, right | Real differences found |
 | --- | --- | --- | --- |
-| Who or what | 7 of 7 | 20 of 21 | 7 of 13 |
-| Method | 0 of 1 | 13 of 18 | 0 of 10 |
-| Setting | 3 of 3 | 11 of 16 | 3 of 8 |
-| Measure | 2 of 2 | 17 of 20 | 2 of 8 |
-| Value | never said | 5 of 5 | 0 of 8 |
+| Who or what | 10 of 10 | 41 of 45 | 10 of 23 |
+| Method | 1 of 2 | 22 of 29 | 1 of 18 |
+| Setting | 6 of 7 | 26 of 34 | 6 of 15 |
+| Measure | 3 of 3 | 26 of 31 | 3 of 13 |
+| Value | never said | 11 of 11 | 0 of 17 |
+
+The first test alone: 12 of 13, 66 of 80 and 12 of 47. The second: 8 of 9, 60 of 70 and 8 of 39.
 
 An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.
 
-Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 of 8 times for Different, and 70 of 82 and then 83 of 90 times for Same. The second set had 25 real differences, and 7 were found. The new set has more changed details in each claim, so it is harder.
+Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 of 8 times for Different, and 70 of 82 and then 83 of 90 times for Same. The second set had 25 real differences, and 7 were found. The new sets have more changed details in each claim, so they are harder.
+
+**New rules that we left out.** Between the two blind tests we wrote many new rules. On our own practice claims they found 75 of 108 real differences, against 36 for the old ones. In the second blind test they found 7 of 39. Before we ran the old rules on the same claims, we wrote down that the new ones had to find at least as many. The old rules found 8, so they stay in the app. The new rules had learned our practice claims.
 
 **The right paper.** We asked for 192 random papers by DOI, and the app opened the right one every time. In a separate check it flagged 99 of 99 retracted papers and none of 171 normal ones. All 1,039 figure and table captions that we could compare matched the text at PubMed Central. We then fixed how sections are named: on 76 of those papers, 4,269 of 4,271 sentences from introductions, discussions and end notes are now kept apart from the study's own methods and results (before: 4,088).
 
@@ -153,9 +157,17 @@ In the app the model must also find the right passage in the whole article. Ther
 
 **The sentence finder.** Two very small linear models choose which sentence to show when a condition stays "Not confirmed". We fitted them on our own 22 practice papers. They never set a status.
 
-**The figure model.** We trained a small image model (MobileNetV4, 5 MB) to name ten kinds of figure. On 656 panels from 263 papers that it never saw, it named 384 and was right 365 times. It said "not sure" for the rest. We hid scatter plots after this test, because that name was right only 26 of 33 times, so 365 of 384 is slightly optimistic. An AI assistant labelled the panels.
+**The figure model.** We trained two small image models (MobileNetV4, 5 MB together) to name ten kinds of figure. The app uses the mean of their scores. This is version 3. We tested it once, on 390 panels from 290 papers that no version had seen. From the picture alone it named 227 and was right 217 times. It said "not sure" for the rest. 300 of these panels came from random draws, the others from searches for rarer kinds. On the random ones it was right 157 of 166 times. It never shows the name "scatter plot", because that name was wrong too often in earlier tests. An AI assistant labelled the panels.
 
-The app also reads the caption. A small table of numbers adds the caption words to the image score. We fitted it on the captions of 520 training papers. When a picture has several panels, the caption can confirm or silence a name, but not replace it. On 270 new panels from 213 other papers, the picture alone named 132 and was right 125 times. Picture and caption together named 142 and were right 135 times. That is a small gain. This is our third version: tests on other panels made us raise the score limit twice. We then used the same 270 panels a second time, for a newer image model with the caption. It was right 139 of 144 times there, but on the 268 tuning panels it was less exact than this version (154 of 162 against 153 of 158), so we left it out. An AI assistant labelled all these panels.
+The app also reads the caption. A small table of numbers adds the caption words to the image score. We fitted it on the captions of 520 training papers. When a picture has several panels, the caption can confirm or silence a name, but not replace it. On the same 390 panels, picture and caption together named 228 and were right 220 times. Version 1 with the caption named 212 and was right 203 times there.
+
+## Quality gate
+
+`npm run gate` checks that a change did not make the engine worse. It runs the engine on 108 practice claims about 36 papers and compares the result with the last record in `tests/sets/practice-record.json`. It fails when the engine finds fewer real differences, gives more wrong Different labels, gives fewer right Same labels, shows a quote that is not word for word in the paper, or takes more than three times as long. It lists each row that got worse. It runs in Node without a browser, and on every push.
+
+The record of 25 December 2026: 36 of 108 real differences found, 36 of 38 Different labels right, 212 of 237 Same labels right. **This is not a measure of accuracy.** An AI assistant wrote the claims and the labels, and we tuned the rules on them. The numbers only show whether a change made something worse.
+
+Run `npm run models` once before the first run. The gate reads each paper once from the public site and keeps it in `.gate/`, which is not in the repository. When a better engine passes, `npm run gate -- --record` writes the new record. It refuses to lower the record unless you add `--lower`.
 
 ## Limits
 
@@ -163,7 +175,8 @@ The app also reads the caption. A small table of numbers adds the caption words 
 - **Same** does not mean that the result is true or the study is strong.
 - The AI can choose the wrong sentence, including one about an earlier study. Read the quote in its place before you use it.
 - It reads English text. It does not judge study quality, sample size, statistics or bias.
-- Only open-access papers have full text here. For other papers it reads the abstract, and it says so.
+- Only open-access papers have full text here. For other papers it reads the abstract, and it says so. If you have the PDF, open it: up to 40 MB and 80 pages, with real text and not a scan.
+- In 20 PDFs from 20 publishers, 93.1% of our service's sentences were found word for word. Some PDFs hide signs such as a minus. We show � there, so check those numbers in the PDF.
 - Do not use it to grade a student, accuse an author or make a health decision.
 
 ## What is new
@@ -190,7 +203,7 @@ For SLAY HACKS we wrote a new app: the live check, the condition engine, the pap
 
 The direction model learned from Evidence Inference 2.0: MIT License, Copyright (c) 2019 Eric Lehman, Jay DeYoung, Regina Barzilay, Byron C. Wallace. We ship numbers only, no article text.
 
-The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We used figure panels from 872 open-access papers with a CC BY or CC0 licence: 526 for training, 83 for tuning and 263 for the test. `public/trained/figure-kind-papers.json` lists every paper. The caption table comes from the same training papers. We ship its numbers only, no caption text.
+The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We used figure panels from 2,388 open-access papers with a CC BY or CC0 licence: 1,649 for training, 449 for tuning and 290 for the test. `public/trained/figure-kind-v3-papers.json` lists every paper. The caption table comes from the same training papers. We ship its numbers only, no caption text.
 
 **Data.** Paper text comes from PubMed Central open data, NCBI BioC, [Europe PMC](https://europepmc.org), [OpenAlex](https://openalex.org), [arXiv](https://arxiv.org) and the open journals of [Copernicus Publications](https://publications.copernicus.org). From arXiv, we show full text only when the authors chose a Creative Commons licence. [Crossref](https://www.crossref.org) finds the DOI for a title. Each paper keeps its own licence. [SciFact](https://github.com/allenai/scifact) by the Allen Institute for AI (CC BY-NC 2.0) was used for testing only and is not in this repository.
 
@@ -202,7 +215,7 @@ The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We u
 - Skowronek, Seifert and Lindberg, Scientific Reports, [10.1038/s41598-023-36256-4](https://doi.org/10.1038/s41598-023-36256-4)
 - Rogowsky, Calhoun and Tallal, Frontiers in Psychology, [10.3389/fpsyg.2020.00164](https://doi.org/10.3389/fpsyg.2020.00164). `public/figures/learning-styles-fig1.jpg` is a figure from this paper.
 
-**Software.** ONNX Runtime Web, Next.js and React: MIT. Hugging Face Tokenizers: Apache-2.0.
+**Software.** ONNX Runtime Web, Next.js and React: MIT. Hugging Face Tokenizers: Apache-2.0. PDF.js by Mozilla (pdfjs-dist 6.5.438): Apache-2.0, unmodified, licence at `/vendor/pdfjs-6.5.438/LICENSE`.
 
 **Fonts.** Bricolage Grotesque and STIX Two Text: SIL Open Font License 1.1.
 

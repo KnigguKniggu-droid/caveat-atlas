@@ -2,6 +2,7 @@
 *.log
 *.tsbuildinfo
 .env*
+.gate/
 .next/
 .vercel/
 dev.pid

@@ -1,7 +1,7 @@
 import { engine } from './engine';
 import { loadPaper } from './load';
 import { verify } from './verify';
-import { byFit, type Candidate } from './find';
+import type { Candidate } from './find';
 import type { Paper, Row } from './types';
 
 export type Line = {
@@ -17,7 +17,7 @@ export async function comparePapers(claim: string, onUpdate: (lines: Line[]) => 
   const body = await reply?.json().catch(() => null) as { ok: true; candidates: Candidate[] } | { ok: false; message: string } | null;
   if (!body) throw new Error('The paper search did not answer. Try again.');
   if (!body.ok) throw new Error(body.message);
-  let lines: Line[] = byFit(claim, body.candidates.filter(c => c.doi || c.pmcid)).slice(0, MOST).map(c => ({
+  let lines: Line[] = body.candidates.filter(c => c.doi || c.pmcid).slice(0, MOST).map(c => ({
     id: (c.doi ?? c.pmcid)!, title: c.title, url: c.url, retracted: c.retracted, state: 'waiting', ...(c.year && { year: c.year }), ...(c.journal && { journal: c.journal }),
   }));
   if (!lines.length) throw new Error('No papers matched the words in this claim. Try simpler words.');

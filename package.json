@@ -15,6 +15,7 @@
     "check": "tsc --noEmit",
     "audit": "node scripts/audit.mjs",
     "fresh": "node scripts/fresh-papers.mjs",
+    "gate": "node scripts/gate.mjs",
     "test": "node --test \"tests/*.test.mjs\""
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "esbuild": "^0.28.2",
+    "pdfjs-dist": "6.5.438",
     "puppeteer-core": "^26.3.0",
     "typescript": "^5.9.3"
   }

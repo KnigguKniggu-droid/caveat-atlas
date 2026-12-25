@@ -32,10 +32,10 @@ export function PaperSheet({ paper, rows, current, loading }: { paper: Paper | n
   return (
     <article className="paper" ref={sheet} tabIndex={0} aria-label={`Paper text: ${paper.title}`}>
       <p className="meta">
-        <b>{COVERAGE[paper.coverage]}</b>
+        <b>{paper.source === 'PDF' ? 'Text of your PDF' : COVERAGE[paper.coverage]}</b>
         {[paper.journal, paper.year].filter(Boolean).map(x => <span key={x}>{x}</span>)}
         {paper.licence && (licenceUrl(paper.licence) ? <a href={licenceUrl(paper.licence)} target="_blank" rel="noreferrer">{paper.licence}</a> : <span>{paper.licence}</span>)}
-        {paper.coverage !== 'pasted' && !paper.retracted && <span>{paper.retracted === false ? 'No retraction notice found' : 'Retraction status unknown'}</span>}
+        {(paper.coverage !== 'pasted' || paper.retracted !== undefined) && !paper.retracted && <span>{paper.retracted === false ? 'No retraction notice found' : 'Retraction status unknown'}</span>}
       </p>
       {paper.retracted && <p className="retracted" role="alert">This paper has been retracted. Do not rely on it.</p>}
       <h2>{paper.url ? <a href={paper.url} target="_blank" rel="noreferrer">{paper.title}</a> : paper.title}</h2>

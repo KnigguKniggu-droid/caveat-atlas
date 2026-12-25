@@ -84,23 +84,26 @@ const BINARY = /^[+\-\u2212\u00b1\u2213\u00d7\u00b7\u22c5\u2217\u2297\u2295\u222
 
 function row(nodes: Node[]): string {
   let out = '', operator = true; // an operator at the start, or after another one, is a sign and takes no space
+  const texts = nodes.map(maths); // each part is read once: a second reading at every level would double the work with the depth
   nodes.forEach((node, i) => {
-    const text = maths(node);
+    const text = texts[i], next = texts[i + 1];
     if (!text) return;
     if (node.name !== 'mo') {
       // An invisible product between a number and a unit is a space: 5 ms.
-      out += /\d$/.test(out) && (node.name === 'mi' || node.name === 'mtext') && /^[a-z\u00b5\u03bc]{2,}$/i.test(text) ? ' ' + text : text; operator = false; return;
+      // So is one between two numbers: 3 1/2 is not 31/2, and 2 10\u2075 is not 210\u2075. The digits of one number stay together.
+      const unit = (node.name === 'mi' || node.name === 'mtext') && /^[a-z\u00b5\u03bc]{2,}$/i.test(text), number = /^\d/.test(text) && !(node.name === 'mn' && nodes[i - 1]?.name === 'mn');
+      out += /\d$/.test(out) && (unit || number) ? ' ' + text : text; operator = false; return;
     }
-    if (text === '\u2061') { out += /^\s*[([{|]/.test(nodes[i + 1] ? maths(nodes[i + 1]) : '(') ? '' : ' '; operator = false; return; }
+    if (text === '\u2061') { out += /^\s*[([{|]/.test(next ?? '(') ? '' : ' '; operator = false; return; }
     if (/^[\u200b\u2062-\u2064]+$/.test(text)) return;
     if (RELATION.test(text) || (BINARY.test(text) && !operator)) { out += ` ${text} `; operator = true; return; }
-    out += /^[,;]$/.test(text) && !/^\d/.test(nodes[i + 1] ? maths(nodes[i + 1]) : '') ? text + ' ' : text;
+    out += /^[,;]$/.test(text) && !/^\d/.test(next ?? '') ? text + ' ' : text;
     operator = /^[([{,;|/]$/.test(text);
   });
   return out;
 }
 function maths(node: Node): string {
-  const parts = kids(node), at = (i: number) => (parts[i] ? maths(parts[i]).trim() : '');
+  const parts = kids(node), made: string[] = [], at = (i: number) => (made[i] ??= parts[i] ? maths(parts[i]).trim() : '');
   switch (node.name) {
     case 'annotation': case 'annotation-xml': case 'mphantom': case 'merror': return '';
     case 'semantics': return at(0);
@@ -147,7 +150,7 @@ function plain(node: Node | string): string {
 }
 
 const strip = (title: string) => title.replace(/^(?:(?:appendix\s+)?[A-Z]?[\d.]+[.:)]?\s+|[IVX]+\.\s+)/, '').replace(/[.:]$/, '').trim();
-const NOT_PAPER = /^(?:acknowledge?ments?|funding|author contributions?|(?:data|code)(?: and code| and data)? availability|(?:competing|conflicts? of) interests?.*|declarations?|.*\bchecklist|references|contents|key ?words.*|.*subject classification.*)$/i;
+const NOT_PAPER = /^(?:acknowledge?ments?|funding|author contributions?|(?:data|code)(?: and code| and data)? availability(?: statements?)?|(?:competing|conflicts? of) interests?.*|declarations?|.*\bchecklist|references|contents|key ?words.*|.*subject classification.*)$/i;
 const OTHERS = /\b(?:related|previous|prior|existing|earlier) (?:works?|research|studies|literature|approaches|methods)\b|\bliterature\b|\bbackground\b|\bstate of the art\b/i;
 const RESULTS = /\bresults?\b|\bfindings\b/i;
 const SETUP = /\bset-?ups?\b|\bimplementation|\bdata ?sets?\b|\bmethod|\bprotocol|\bprocedure|\bparticipants?\b|\btraining\b|\bhyper-?parameters?\b|\bbaselines?\b|\bmetrics?\b|\bmaterials?\b/i;

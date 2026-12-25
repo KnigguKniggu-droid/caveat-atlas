@@ -1,4 +1,4 @@
-# Checks types, runs the unit tests and builds the app on every push.
+# Checks types, runs the unit tests, builds the app and runs the quality gate on every push.
 name: CI
 
 on:
@@ -27,6 +27,26 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # fetch-models.mjs checks every model file against its SHA-256, so a wrong file from the cache is replaced.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: public/models/v1
+          key: models-${{ hashFiles('engine/model-files.mjs', 'engine/pack-model.mjs') }}
       - run: npm run check
       - run: npm test
       - run: npm run build
+      # Paper text and model answers from earlier runs. Only new questions need the models again.
+      - id: gate-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .gate
+          key: gate-${{ hashFiles('tests/sets/practice.json', 'engine/**') }}
+          restore-keys: gate-
+      - name: Quality gate on the labelled practice claims
+        run: npm run gate
+        timeout-minutes: 8
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && steps.gate-cache.outcome == 'success' && steps.gate-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: .gate
+          key: ${{ steps.gate-cache.outputs.cache-primary-key }}

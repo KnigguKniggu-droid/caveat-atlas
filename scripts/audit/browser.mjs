@@ -66,10 +66,10 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       const step = await tab.ev(focusStep);
       if (step === 'again') break;
       if (step === 'out') out++;
-      // A box may still be scrolling to the control. Look again before calling it hidden.
+      // A box may still be scrolling, or a picture that loads late may have moved the control. Wait, let the browser focus it again, and look once more. A control under something stays hidden.
       if (await tab.ev(() => window.__audit.hidden.length > (window.__audit.known ??= 0))) {
         await sleep(600);
-        await tab.ev(() => { const m = window.__audit, el = document.activeElement, r = el.getClientRects()[0]; if (r && r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) m.hidden.pop(); m.known = m.hidden.length; });
+        await tab.ev(() => { const m = window.__audit, el = document.activeElement; el.blur(); el.focus(); const r = el.getClientRects()[0]; if (r && r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) m.hidden.pop(); m.known = m.hidden.length; });
       }
     }
     const r = await tab.ev(focusReport);

@@ -36,3 +36,9 @@ test('no open licence, another paper or no file: only the abstract', async () =>
 test('a DOI cannot name another host', async () => {
   for (const id of ['10.5194/evil.example-1-2-2020', '10.5194/www-1-2-2020', '10.5194/gmd-10-4477-2017/../../x', '10.5194/isprs-archives-xlvi-4-171-2022']) { await read(xml(), { id }); assert.equal(asked.filter(x => x.includes('copernicus')).length, 0, id); }
 });
+
+test('a full text is kept for a day, also when OpenAlex failed on the way', async () => {
+  globalThis.fetch = async url => { const at = new URL(url).hostname; return at.endsWith('copernicus.org') ? new Response(xml()) : at === 'www.ebi.ac.uk' ? Response.json({ resultList: { result: [{ doi: DOI, title: 'Rain', abstractText: 'We model rain.' }] } }) : new Response('', { status: 429 }); };
+  const answer = await GET(new Request(`http://localhost/api/paper?id=${DOI}`)), got = await answer.json();
+  assert.equal(got.coverage, 'full_text'); assert.equal(got.retryable, false); assert.match(answer.headers.get('cache-control'), /s-maxage=86400/);
+});

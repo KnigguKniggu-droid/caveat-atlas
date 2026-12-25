@@ -17,7 +17,7 @@ export function Compare({ claim }: { claim: string }) {
 
   const run = async () => {
     const mine = (abort.current = new AbortController()), text = claim.trim();
-    setBusy(true); setMessage('Searching Europe PMC and OpenAlex'); setTable({ claim: text, lines: [] });
+    setBusy(true); setMessage('Searching Europe PMC, OpenAlex, arXiv, DOAJ and ERIC'); setTable({ claim: text, lines: [] });
     try {
       const t0 = performance.now();
       const lines = await comparePapers(text, lines => { setTable({ claim: text, lines }); setMessage(`Read ${lines.filter(l => l.state === 'done' || l.state === 'failed').length} of ${lines.length} papers`); }, mine.signal);
@@ -43,7 +43,7 @@ export function Compare({ claim }: { claim: string }) {
       <div className="run">
         {busy ? <button key="stop" type="button" className="go" onClick={() => abort.current?.abort()}>Stop</button> : <button key="run" type="button" className="go" onClick={() => void run()} disabled={claim.trim().length < 12}>Find papers for this claim</button>}
         {!busy && done && table.lines.some(l => l.rows) && <button type="button" className="quiet" onClick={() => void copy()}>Copy as a table</button>}
-        <p role="status">{message || (table.saved && `Saved output from our engine, run on ${table.saved}.`)} {!busy && 'The search sends your claim to Europe PMC and OpenAlex. The papers are read on your device.'}</p>
+        <p role="status">{message || (table.saved && `Saved output from our engine, run on ${table.saved}.`)} {!busy && 'The search sends your claim to Europe PMC, OpenAlex, arXiv, DOAJ and ERIC. The papers are read on your device.'}</p>
       </div>
       {table.lines.length > 0 && (
         <table>

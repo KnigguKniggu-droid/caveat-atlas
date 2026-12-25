@@ -192,7 +192,7 @@ type Node = { name: string; attrs: Record<string, string>; children: (Node | str
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const entities = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
-  if (code[0] !== '#') return NAMED[code] ?? whole;
+  if (code[0] !== '#') return Object.hasOwn(NAMED, code) ? NAMED[code] : whole;
   const point = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
   return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '';
 });
@@ -200,8 +200,13 @@ const entities = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
 function parseXml(xml: string): Node {
   const root: Node = { name: '#root', attrs: {}, children: [] };
   const stack = [root];
-  const token = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^>\[]*(?:\[[\s\S]*?\])?\s*>|<\/([^\s>]+)\s*>|<([^\s\/>!?]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
-  for (let match = token.exec(xml); match; match = token.exec(xml)) {
+  const token = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^>\[]*(?:\[[\s\S]*?\])?\s*>|<\/([^\s>]+)\s*>|<([^\s\/>!?]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/y;
+  for (let at = 0, stray = 0; at < xml.length;) {
+    token.lastIndex = at;
+    const match = token.exec(xml);
+    // A sign that starts no tag is skipped, but only a few times: each one costs a search to the end of the file.
+    if (!match) { if (++stray > 20) throw new Upstream('bad_xml'); at += 1; continue; }
+    at = token.lastIndex;
     const top = stack[stack.length - 1];
     if (match[6] !== undefined) top.children.push(entities(match[6]));
     else if (match[1] !== undefined) top.children.push(match[1]);
@@ -210,7 +215,7 @@ function parseXml(xml: string): Node {
       stack.pop();
     } else if (match[3]) {
       const attrs: Record<string, string> = {};
-      for (const pair of match[4].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[pair[1]] = entities(pair[2] ?? pair[3]);
+      for (const pair of match[4].matchAll(/([^\s=]{1,100})\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[pair[1]] = entities(pair[2] ?? pair[3]);
       const node: Node = { name: match[3], attrs, children: [] };
       top.children.push(node);
       if (!match[5]) stack.push(node);
@@ -382,7 +387,7 @@ async function fromBioC(pmcid: string, doi: string | null, meta: Meta, signal: A
     const kind = String(infons.type ?? '');
     const text = typeof passage.text === 'string' ? passage.text : '';
     if (group === 'TITLE') { meta.title ??= squash(text); continue; }
-    if (!(group in BIOC_TYPES)) continue;
+    if (!Object.hasOwn(BIOC_TYPES, group)) continue;
     if (kind.includes('title') && !kind.includes('caption')) { heading = squash(text); continue; }
     if (kind === 'table') {
       let rows: string[][] = [];
@@ -437,13 +442,18 @@ async function convertId(doi: string, meta: Meta, signal: AbortSignal): Promise<
   meta.pmcid = record.pmcid;
 }
 
-async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal, also: { arxiv: string | null }): Promise<Block[] | null> {
-  const url = 'https://api.openalex.org/works/doi:' + encodeURIComponent(doi)
+async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal, also: { arxiv: string | null; journal: boolean }): Promise<Block[] | null> {
+  const preprint = arxivId(doi), wanted = preprint ? '10.48550/arxiv.' + preprint : doi; // without a version such as v2
+  const url = 'https://api.openalex.org/works/doi:' + encodeURIComponent(wanted)
     + '?select=doi,title,publication_year,is_retracted,abstract_inverted_index,open_access,primary_location,locations,authorships';
   const result = await get(url, 5_000, signal);
   if (result.status === 404) throw new Upstream('not_found');
   const work = json(result);
-  if (String(work?.doi ?? '').toLowerCase() !== 'https://doi.org/' + doi) throw new Upstream('different_paper');
+  if (String(work?.doi ?? '').toLowerCase() !== 'https://doi.org/' + wanted) {
+    // OpenAlex keeps one record for a preprint and its journal version. The record must list this same arXiv number.
+    if (!preprint || !Array.isArray(work?.locations) || !work.locations.some((place: any) => arxivId(place?.landing_page_url) === preprint)) throw new Upstream('different_paper');
+    also.journal = true;
+  }
   meta.title ??= work.title ? squash(entities(untag(String(work.title)))) : null;
   meta.year ??= Number(work.publication_year) || null;
   meta.journal ??= work.primary_location?.source?.display_name ?? null;
@@ -500,7 +510,8 @@ async function fromArxiv(id: string, meta: Meta, own: boolean, signal: AbortSign
   if (turn > now) await new Promise((done) => setTimeout(done, turn - now));
   const url = 'https://arxiv.org/html/' + id;
   const result = await get(url, 11_000, signal);
-  if (result.status === 404) throw new Upstream('not_found');
+  // arXiv says which it is: withdrawn by its authors, no such paper, or a paper without an HTML version.
+  if (result.status === 404) throw new Upstream(/\bhas been withdrawn\b/.test(result.text) ? 'withdrawn' : /\bNo (?:document|article) for\b/.test(result.text) ? 'not_found' : 'no_body_text');
   if (result.status !== 200) { // refused or overloaded: leave arXiv alone for ten minutes
     arxivGate.next = Date.now() + ARXIV_REST_MS;
     throw new Upstream('http_' + result.status);
@@ -525,7 +536,7 @@ function alike(a: string, b: string): boolean {
 
 // ---------- handler ----------
 
-const MISSES = new Set(['not_found', 'not_in_open_data', 'no_body_text', 'different_paper', 'too_large']);
+const MISSES = new Set(['not_found', 'not_in_open_data', 'no_body_text', 'different_paper', 'too_large', 'withdrawn']);
 
 function fail(status: number, code: string, message: string, retryable: boolean, attempts: Attempt[] = []) {
   return Response.json({ ok: false, code, message, retryable, attempts }, {
@@ -563,7 +574,7 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  const also: { arxiv: string | null } = { arxiv: arxivId(doi) };
+  const also: { arxiv: string | null; journal: boolean } = { arxiv: arxivId(doi), journal: false };
   const europe = step('europe_pmc_record', () => lookUp(id, meta, overall));
   let abstract: Block[] | null | undefined;
   let abstractSource = { name: 'Europe PMC abstract', url: 'https://europepmc.org/' };
@@ -622,9 +633,11 @@ export async function GET(request: Request): Promise<Response> {
       abstract = page.abstract;
       abstractSource = { name: 'arXiv abstract', url: 'https://arxiv.org/abs/' + preprint };
     }
-    if (outcome !== 'different_paper') arxiv = {
+    if (outcome === 'withdrawn' && own) meta.isRetracted ||= null; // "no retraction notice" would be wrong here
+    if (outcome !== 'different_paper' && outcome !== 'not_found') arxiv = {
       id: preprint, url: 'https://arxiv.org/abs/' + preprint, licence: page?.licence ?? null, read: Boolean(page?.blocks),
-      note: page?.blocks ? 'We read the arXiv version of this paper (' + page.version + ').' + (own ? '' : ' The journal version may differ.')
+      note: page?.blocks ? 'We read the arXiv version of this paper (' + page.version + ').' + (own && !also.journal ? '' : ' The journal version may differ.')
+        : outcome === 'withdrawn' ? 'The authors withdrew this paper from arXiv. Read the reason there before you rely on it.'
         : page && !page.open ? 'The full paper is open on arXiv, but its licence does not let us copy the text here. Paste its text for a full check.'
         : later ? 'The full paper is open on arXiv, but we could not read it just now. Try again in a few minutes, or paste its text.'
         : 'The full paper is open on arXiv, but we cannot read its text from here. Paste its text for a full check.',
@@ -633,9 +646,9 @@ export async function GET(request: Request): Promise<Response> {
 
   const known = Boolean(text || abstract || meta.title);
   if (!known) {
-    return broken
+    return broken || later // arXiv or OpenAlex did not answer, so "no such paper" is not known
       ? fail(503, 'sources_unavailable', 'The paper databases did not answer. Try again, or paste the text.', true, attempts)
-      : fail(404, 'not_found', 'No paper with this ID was found in PubMed Central, Europe PMC, OpenAlex or arXiv. Check the ID, or paste the text.', false, attempts);
+      : fail(404, 'not_found', arxiv ? arxiv.note : 'No paper with this ID was found in PubMed Central, Europe PMC, OpenAlex or arXiv. Check the ID, or paste the text.', false, attempts);
   }
 
   const coverage: Coverage = text ? 'full_text' : abstract ? 'abstract_only' : 'metadata_only';
@@ -653,7 +666,7 @@ export async function GET(request: Request): Promise<Response> {
     truncated: built.truncated, sections: built.sections, attempts,
   }, {
     headers: {
-      'Cache-Control': broken && !text ? 'no-store' : later ? 'public, max-age=60, s-maxage=600' : 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800',
+      'Cache-Control': broken && !text ? 'no-store' : later && !text ? 'public, max-age=60, s-maxage=600' : 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800',
       'X-Content-Type-Options': 'nosniff',
     },
   });

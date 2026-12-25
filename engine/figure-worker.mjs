@@ -1,7 +1,7 @@
 // Names the panels of one figure away from the page's own thread. Message in: { id, image: ImageBitmap | Blob, words: label and caption }. Message out: { id, panels, ms } or { id, error }.
 import { FigureModel } from './figure.mjs';
 
-const WEIGHTS = '/trained/figure-kind-v1.onnx';
+const WEIGHTS = '/trained/figure-kind-v3.onnx';
 let model = null;
 const load = () => model ??= fetch(WEIGHTS).then(r => { if (!r.ok) throw new Error(`Model file failed to load (${r.status}).`); return r.arrayBuffer(); })
   .then(b => FigureModel.load(new Uint8Array(b))).catch(error => { model = null; throw error; });

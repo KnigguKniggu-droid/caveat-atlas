@@ -5,22 +5,27 @@ type Node = { name: string; attrs: Record<string, string>; children: (Node | str
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const entities = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
-  if (code[0] !== '#') return NAMED[code] ?? whole;
+  if (code[0] !== '#') return Object.hasOwn(NAMED, code) ? NAMED[code] : whole;
   const point = /^#x/i.test(code) ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
   return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '';
 });
 
 export function parse(xml: string): Node {
   const root: Node = { name: '#root', attrs: {}, children: [] }, stack = [root];
-  const token = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^>\[]*(?:\[[\s\S]*?\])?\s*>|<\/([^\s>]+)\s*>|<([^\s\/>!?]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
-  for (let m = token.exec(xml); m; m = token.exec(xml)) {
+  const token = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^>\[]*(?:\[[\s\S]*?\])?\s*>|<\/([^\s>]+)\s*>|<([^\s\/>!?]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/y;
+  for (let at = 0, stray = 0; at < xml.length;) {
+    token.lastIndex = at;
+    const m = token.exec(xml);
+    // A sign that starts no tag is skipped, but only a few times: each one costs a search to the end of the file.
+    if (!m) { if (++stray > 20) throw new Error('bad_xml'); at += 1; continue; }
+    at = token.lastIndex;
     const top = stack[stack.length - 1];
     if (m[6] !== undefined) top.children.push(entities(m[6]));
     else if (m[1] !== undefined) top.children.push(m[1]);
     else if (m[2]) { if (top.name !== m[2]) throw new Error('bad_xml'); stack.pop(); }
     else if (m[3]) {
       const attrs: Record<string, string> = {};
-      for (const pair of m[4].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[pair[1]] = entities(pair[2] ?? pair[3]);
+      for (const pair of m[4].matchAll(/([^\s=]{1,100})\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[pair[1]] = entities(pair[2] ?? pair[3]);
       const node: Node = { name: m[3], attrs, children: [] };
       top.children.push(node);
       if (!m[5]) stack.push(node);

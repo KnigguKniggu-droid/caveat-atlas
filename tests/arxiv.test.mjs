@@ -4,7 +4,7 @@ import { load } from './helpers.mjs';
 
 // A paper on arXiv is read in full only when its own licence is open. No test goes online.
 const { GET } = await load('src/app/api/paper/route.ts');
-const { arxivId, readArxiv } = await load('src/app/api/paper/arxiv.ts');
+const { arxivId, readArxiv, formula } = await load('src/app/api/paper/arxiv.ts');
 const { loadPaper, mayShow } = await load('src/check/load.ts');
 const { findId } = await load('src/check/pasted.ts');
 const real = globalThis.fetch, clock = Date.now;
@@ -112,3 +112,38 @@ test('broken or hostile HTML ends quickly', () => {
   assert.throws(() => readArxiv('<b>'.repeat(100_000), '2401.00001'), /too_deep/);
   assert.ok(performance.now() - start < 5_000);
 });
+
+/** arXiv answers 404 in three cases, and its page says which one. */
+const gone = (words, record) => { globalThis.fetch = async url => { const at = new URL(url); asked.push({ at }); return at.hostname === 'arxiv.org' ? new Response(`<html><title>x</title><h1>${words}</h1></html>`, { status: 404 }) : at.hostname === 'api.openalex.org' ? record ? Response.json(record) : new Response('', { status: 404 }) : Response.json({ resultList: { result: [] } }); }; };
+const RECORD = { doi: 'https://doi.org/10.1000/journal.7', title: 'Faster models for sound', is_retracted: false, abstract_inverted_index: { Short: [0], 'abstract.': [1] }, open_access: {}, locations: [{ landing_page_url: 'https://doi.org/10.1000/journal.7' }, { landing_page_url: 'http://arxiv.org/abs/2401.00001' }] };
+
+test('a paper that its authors withdrew from arXiv is not called open, and not "no retraction notice"', async () => {
+  gone('This version of 2401.00001 has been withdrawn and is unavailable', { ...RECORD, doi: 'https://doi.org/10.48550/arxiv.2401.00001' }); const got = await read('10.48550/arXiv.2401.00001');
+  assert.equal(got.coverage, 'abstract_only'); assert.equal(got.paper.isRetracted, null); assert.match(got.message, /authors withdrew this paper/); assert.doesNotMatch(got.message, /is open on arXiv/); assert.match(got.cache, /s-maxage=86400/);
+});
+
+test('a preprint that OpenAlex keeps under its journal version is found, but only when the record lists the same arXiv number', async () => {
+  gone("No HTML for '2401.00001'", RECORD); const got = await read('10.48550/arXiv.2401.00001v2');
+  assert.equal(got.coverage, 'abstract_only'); assert.deepEqual(texts(got), ['Short abstract.']); assert.match(got.message, /open on arXiv/);
+  assert.ok(asked.some(x => x.at.href.includes(encodeURIComponent('10.48550/arxiv.2401.00001') + '?')));
+  later += 3_600_000; gone("No HTML for '2401.00001'", { ...RECORD, locations: [{ landing_page_url: 'http://arxiv.org/abs/2401.00002' }] }); assert.equal((await read('10.48550/arXiv.2401.00001')).ok, false);
+  later += 3_600_000; const pageOf = page(); gone('', RECORD); const other = globalThis.fetch; globalThis.fetch = async url => new URL(url).hostname === 'arxiv.org' ? new Response(pageOf, { headers: { 'content-type': 'text/html' } }) : other(url);
+  const full = await read('10.48550/arXiv.2401.00001'); assert.equal(full.coverage, 'full_text'); assert.match(full.paper.arxiv.note, /journal version may differ/);
+});
+
+test('"no such paper" is said only when arXiv says so', async () => {
+  gone("No document for '2401.99999'"); const none = await read('10.48550/arXiv.2401.99999'); assert.equal(none.ok, false); assert.match(none.message, /No paper with this ID/);
+  later += 3_600_000; gone("No HTML for '2401.00001'"); const there = await read('10.48550/arXiv.2401.00001'); assert.equal(there.ok, false); assert.match(there.message, /open on arXiv/);
+  later += 3_600_000; const quiet = globalThis.fetch; globalThis.fetch = async url => new URL(url).hostname === 'arxiv.org' ? new Response('', { status: 500 }) : quiet(url);
+  for (const _ of ['refused', 'busy']) { const down = await read('10.48550/arXiv.2401.00001'); assert.equal(down.code, 'sources_unavailable'); assert.equal(down.retryable, true); }
+});
+
+test('two numbers side by side stay two numbers, and deep formulas end quickly', () => {
+  const m = inner => formula(`<math>${inner}</math>`), half = '<mfrac><mn>1</mn><mn>2</mn></mfrac>', big = '<msup><mn>10</mn><mn>5</mn></msup>';
+  assert.equal(m(`<mn>3</mn>${half}`), '3 1/2'); assert.equal(m(`${half}<mn>0</mn>`), '1/2 0'); assert.equal(m(`<mn>2</mn><mo>\u2062</mo>${big}`), '2 10\u2075'); assert.equal(m('<mn>0.0</mn><mn>5</mn>'), '0.05'); assert.equal(m(`<mn>2</mn><mo>\u00d7</mo>${big}`), '2 \u00d7 10\u2075');
+  const start = performance.now(), deep = 100;
+  for (const [open, inside, close] of [['<msubsup><mi>x</mi><mn>1</mn>', '<mi>y</mi>', '</msubsup>'], ['<msub>', '<mi>x</mi>', '<mn>1</mn></msub>'], ['<mover><mi>x</mi>', '<mo>a</mo>', '</mover>'], ['<mrow><mo>,</mo>', '<mi>x</mi>', '</mrow>']]) assert.ok(m(open.repeat(deep) + inside + close.repeat(deep)).length > 0);
+  assert.ok(performance.now() - start < 2_000);
+});
+
+test('an old arXiv link with a subject class gives the DOI that exists', () => assert.equal(findId('https://arxiv.org/abs/math.DG/0211159v1'), '10.48550/arXiv.math/0211159'));

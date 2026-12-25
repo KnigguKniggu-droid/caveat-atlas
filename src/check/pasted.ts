@@ -17,7 +17,7 @@ export function findId(value: string): string | null {
   if (/\s/.test(text) || !/^(?:https?:\/\/|www\.|doi\.org|arxiv)/i.test(text)) return null;
   let link = text; try { link = decodeURIComponent(text); } catch { /* keep the link as it is */ }
   const pmc = /\bPMC[1-9]\d{0,9}\b/i.exec(link); if (pmc) return pmc[0].toUpperCase();
-  const arxiv = /arxiv(?:\.org\/(?:abs|pdf|html)\/|:)(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})/i.exec(link); if (arxiv) return `10.48550/arXiv.${arxiv[1]}`;
+  const arxiv = /arxiv(?:\.org\/(?:abs|pdf|html)\/|:)(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})/i.exec(link); if (arxiv) return `10.48550/arXiv.${arxiv[1].replace(/\.[a-z]{2}\//i, '/')}`; // the DOI of math.DG/0211159 is math/0211159
   // The last part of a Nature link is the last part of its DOI.
   const nature = /^(?:https?:\/\/)?(?:www\.)?nature\.com\/articles\/([a-z]*\d[\w-]*)/i.exec(link); if (nature) return `10.1038/${nature[1]}`;
   const doi = /10\.\d{4,9}\/[^\s?#&"<>]+/.exec(link); if (!doi) return null;
