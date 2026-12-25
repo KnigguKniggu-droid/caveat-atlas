@@ -9,13 +9,16 @@ export function verify(result: Result, claim: string, paper: Paper): Result {
     const inClaim = row.claim && row.claim.start >= 0 && row.claim.text.trim() && claim.slice(row.claim.start, row.claim.end) === row.claim.text ? row.claim : null;
     if (!inClaim) return { ...row, claim: null, paper: null, status: 'not-in-claim', why: '' };
     const quoted = exact(row.paper?.sentenceId, row.paper?.quote) ? row.paper : null;
-    if (row.status === 'not-stated') return { ...row, claim: inClaim, paper: quoted, why: quoted ? 'This is the closest sentence. Read it and decide.' : row.key === 'value' ? 'We did not find this number in the text we read.' : lost };
+    if (row.status === 'not-stated') return { ...row, claim: inClaim, paper: quoted, why: quoted ? `We could not decide this one. Does this sentence fit “${inClaim.text}”?` : row.key === 'value' ? 'We did not find this number in the text we read.' : lost };
     // Without its proof, a row may not say Same or Different.
     if (!quoted) return { ...row, claim: inClaim, paper: null, status: 'not-stated', why: lost };
     return { ...row, claim: inClaim, paper: quoted };
   });
   return { ...result, rows, notes: (result.notes ?? []).filter(n => !n.quote || exact(n.sentenceId, n.quote)) };
 }
+
+/** The row that needs a reader most: a difference, then an open question with a sentence to read, then a match. */
+export const opensFirst = (rows: Row[]): Row | undefined => rows.find(r => r.status === 'different') ?? rows.find(r => r.status === 'not-stated' && r.claim && r.paper) ?? rows.find(r => r.status === 'same') ?? rows.find(r => r.claim);
 
 const count = (rows: Row[], status: Row['status']) => rows.filter(r => r.status === status).length;
 

@@ -28,3 +28,11 @@ test('one matching word out of many does not look like a checked claim', () => {
   assert.equal(headline(rows('same'), 'full-text', 1), '1 same');
   assert.equal(headline(rows('same', 'different'), 'full-text', 6), '1 differs, 1 same');
 });
+test('an open question opens before a match, and a difference before both', async () => {
+  const { opensFirst } = await load('src/check/verify.ts'), claim = { start: 0, end: 4, text: 'mice' }, paper = { quote: 'Rats were used.', sentenceId: 's1' };
+  const same = row('population', claim, paper, 'same'), open = row('setting', claim, paper, 'not-stated'), bare = row('value', claim, null, 'not-stated'), different = row('measure', claim, paper, 'different');
+  assert.equal(opensFirst([same, open, bare, different]).key, 'measure');
+  assert.equal(opensFirst([same, bare, open]).key, 'setting');
+  assert.equal(opensFirst([bare, same]).key, 'population');
+  assert.equal(opensFirst([bare]).key, 'value');
+});

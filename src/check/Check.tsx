@@ -10,7 +10,7 @@ import { loadPaper } from './load';
 import { PaperSheet, Quoted } from './PaperSheet';
 import { findId, isPasted, isTitle } from './pasted';
 import { foreign, offTopic, unread } from './unread';
-import { headline, unrelated, verify } from './verify';
+import { headline, opensFirst, unrelated, verify } from './verify';
 import { KEYS, LABELS, STATUS, type ConditionKey, type Note, type Paper, type Progress, type Result, type Row } from './types';
 
 type Phase = 'idle' | 'paper' | 'models' | 'check' | 'done' | 'error';
@@ -226,7 +226,7 @@ export function Copy({ label, text, title }: { label: string; text: () => string
   return <button type="button" className="copy" title={title} onClick={() => navigator.clipboard.writeText(text()).then(() => setState('copied'), () => setState('failed'))}><span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy was blocked' : label}</span></button>;
 }
 
-const lead = (rows: Row[]): ConditionKey | null => (rows.find(r => r.status === 'different') ?? rows.find(r => r.status === 'same') ?? rows.find(r => r.claim))?.key ?? null;
+const lead = (rows: Row[]) => opensFirst(rows)?.key ?? null;
 /** Phones, data savers and small machines wait for a press. */
 const mayWarm = () => {
   const net = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
