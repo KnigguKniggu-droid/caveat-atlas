@@ -29,7 +29,7 @@ const JOIN = /\b(?:recruit\w*|took part|participat\w+|enrol\w+|included|randomi[
 const band = n => n < 13 ? 'child' : n < 18 ? 'teen' : n < 65 ? 'adult' : 'older';
 function ages(text) {
   const out = [], upper = n => Math.max(1, +n - 1); // "40 to 65" does not make a study one of people over 65
-  for (const m of text.matchAll(/\b(?:aged?|ages|age of|age(?:s)? (?:was|were|range\w*)|mean age|average age|M ?age|years? of age)\D{0,24}?(\d{1,2}(?:\.\d+)?)(?:\s*(?:±|\(|\[)[^)\]]{0,14}[)\]]?)?(?:\s*(?:-|–|to|and)\s*(\d{1,2}(?:\.\d+)?))?/gi)) out.push(+m[1], ...(m[2] ? [upper(m[2])] : []));
+  for (const m of text.matchAll(/\b(?:aged?|ages|age of|age(?:s)? (?:was|were|range\w*)|mean age|average age|M ?age|years? of age)\D{0,24}?(\d{1,2}(?:\.\d+)?)(?![\d,]*\d|\s*(?:%|characters|words|items|participants|patients|people|children|students|groups))(?:\s*(?:±|\(|\[)[^)\]]{0,14}[)\]]?)?(?:\s*(?:-|–|to|and)\s*(\d{1,2}(?:\.\d+)?))?/gi)) out.push(+m[1], ...(m[2] ? [upper(m[2])] : []));
   for (const m of text.matchAll(/\b(\d{1,2}(?:\.\d+)?)(?:\s*(?:±|\()\s*[\d.]+\)?)?(?:\s*(?:-|–|to|and)\s*(\d{1,2}(?:\.\d+)?))?[\s-]*(?:years?|yrs?)[\s-]*(?:old|of age)/gi)) out.push(+m[1], ...(m[2] ? [upper(m[2])] : []));
   return out.filter(n => n > 0 && n < 100);
 }
@@ -159,7 +159,7 @@ export function notes(claim, own, all) {
   const about = own.filter(s => ['abstract', 'results', 'conclusion'].includes(s.type) && s.text.length < 420 && NONE.test(s.text) && !START.test(s.text) && !INNER.test(s.text) && asked.some(o => o.rx.test(s.text)));
   const none = about.find(s => s.type === 'abstract') ?? about.find(s => did.some(x => x.rx?.test(s.text)));
   if (none) out.push({ kind: 'none', words: '', quote: none.text, sentenceId: none.id });
-  const way = direction(claim, own); if (way) out.push(way);
+  const way = reversed(claim, own) ?? direction(claim, own); if (way) out.push(way);
   const review = all.find(s => s.type === 'abstract' && /\b(?:systematic review|meta-analys[ie]s|we (?:searched|reviewed)|scoping review)\b/i.test(s.text));
   if (review) out.push({ kind: 'review', words: '', quote: /systematic review|meta-analys[ie]s|we (?:searched|reviewed)|scoping review/i.exec(review.text)[0], sentenceId: review.id });
   return out;
@@ -186,6 +186,39 @@ export function direction(claim, own) {
   if (!same && other.length) { const s = other.find(x => x.type === 'abstract') ?? other[0]; return { kind: 'direction', words: main, quote: s.text, sentenceId: s.id }; }
   return same ? null : { kind: 'unsure', words: main };
 }
+// Every form of a direction word, for claims that stay close to the paper's own sentence.
+const TURN = { up: /^(?:increas\w*|rais(?:e[sd]?|ing)|elevat\w*|higher|greater|larger|more|enhanc\w*|improv\w*|better|rose|grew|longer|faster|strengthen\w*|promot\w*)$/i, down: /^(?:decreas\w*|reduc\w*|lower(?:s|ed|ing)?|smaller|fewer|less|impair\w*|worsen\w*|worse|declin\w*|fell|shorter|slower|weaken\w*|inhibit\w*|suppress\w*|diminish\w*)$/i };
+const turnOf = w => TURN.up.test(w) ? 'up' : TURN.down.test(w) ? 'down' : null;
+/** Lists each direction word with the content words around it. */
+function turns(text) {
+  const words = [...text.matchAll(/[\p{L}][\p{L}\p{N}-]*/gu)].map(m => m[0]), out = [];
+  words.forEach((w, i) => { const way = turnOf(w); if (!way) return; const side = list => terms(list.filter(x => !turnOf(x)).join(' ')); out.push({ way, word: w, near: new Set([...side(words.slice(i + 1, i + 6)).slice(0, 3), ...side(words.slice(Math.max(0, i - 6), i)).slice(-3)]) }); });
+  return out;
+}
+/** Finds a sentence of the study that says nearly the same as the claim, but with the opposite direction word at the same place. */
+export function reversed(claim, own) {
+  const mine = turns(claim); if (!mine.length) return null;
+  const keys = terms(claim.replace(/[\p{L}-]+/gu, w => turnOf(w) ? ' ' : w)); if (keys.length < 3) return null;
+  const agree = new Set(), against = [];
+  for (const s of own) {
+    if (!['abstract', 'results', 'conclusion', 'discussion'].includes(s.type) || s.text.length > 600) continue;
+    const has = new Set(terms(s.text)), part = keys.filter(k => has.has(k)).length / keys.length; if (part < 0.6) continue;
+    const theirs = turns(s.text);
+    for (const m of mine) {
+      const best = theirs.map(t => ({ t, n: [...m.near].filter(x => t.near.has(x)).length })).sort((a, b) => b.n - a.n)[0];
+      if (!best || best.n < Math.min(3, Math.max(2, Math.ceil(m.near.size * 0.6)))) continue;
+      if (best.t.way === m.way) agree.add(m); else against.push({ m, s, part });
+    }
+  }
+  const hit = against.filter(x => !agree.has(x.m)).sort((a, b) => b.part - a.part)[0];
+  return hit ? { kind: 'direction', words: hit.m.word, quote: hit.s.text, sentenceId: hit.s.id } : null;
+}
+/** Sentences in which the study itself reports almost the whole claim. */
+export function reported(claim, own) {
+  const keys = terms(claim); if (keys.length < 5) return [];
+  return own.filter(s => ['abstract', 'results', 'conclusion'].includes(s.type) && !/\b(?:whether|unknown|unclear|aim(?:ed|s)?|hypothes\w*|previous\w*|purpose|objective)\b/i.test(s.text)).map(s => ({ s, has: new Set(terms(s.text)) })).filter(x => keys.filter(k => x.has.has(k)).length / keys.length >= 0.8);
+}
+export const saysAll = (x, words) => { const t = terms(words); return t.length > 0 && t.every(k => x.has.has(k)); };
 export { L };
 
 // ---------- phrases that the word lists do not know ----------

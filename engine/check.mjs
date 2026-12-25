@@ -4,7 +4,7 @@ import { annotate, quoteOf, terms } from './conditions/text.mjs';
 import * as L from './conditions/lexicon.mjs';
 import { findClosest } from './closest.mjs';
 import CLOSEST from './closest.weights.json' with { type: 'json' };
-import { agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word } from './reader.mjs';
+import { agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const YOU = /\b(?:(?:cells|neurons|bacteria) in your \w+|[Yy]our (?:eyes|brain|heart|body|gut|skin|bones|muscles|lungs|teeth|liver|joints|blood|life|risk|memory|grades)|[Yy]ou)\b/;
@@ -114,6 +114,9 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   step();
 
   const rows = [population, method, setting, measure, value];
+  // The study's own finding, nearly word for word, cannot differ from the study.
+  const told = rows.some(r => r.status === 'different') ? reported(claim, own) : [];
+  for (const r of rows) if (r.status === 'different') { const hit = told.find(x => saysAll(x, r.claim.text)); if (hit) { r.status = 'same'; r.paper = cite(hit.s); r.why = ''; } }
   // One claim word belongs to one condition.
   const taken = []; for (const r of rows) { if (!r.claim) continue; if (taken.some(t => t.start < r.claim.end && t.end > r.claim.start)) { r.claim = null; r.paper = null; r.status = 'not-stated'; r.why = ''; } else taken.push(r.claim); }
   // For an open row, a small trained model picks the study's own sentence that a reader should look at. It never sets a status.
