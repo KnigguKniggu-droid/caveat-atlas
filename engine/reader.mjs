@@ -62,7 +62,7 @@ export function people(claim, own) {
       const hit = fit(key).flatMap(k => map.get(k) ?? []);
       const out = apart(key).flatMap(k => (map.get(k) ?? []).map(s => ({ s, k })));
       const row = { claim: span(claim, m), key };
-      if (hit.length) found.push({ ...row, status: 'same', lines: hit });
+      if (hit.length) found.push({ ...row, status: 'same', lines: hit, shows: t => fit(key).some(k => list.find(x => x.key === k)?.rx.test(t)) || (list === age && ages(t).some(n => fit(key).includes(band(n)))) });
       else if (out.length) found.push({ ...row, status: 'different', lines: out.map(x => x.s), label: NAMES[out[0].k] ?? out[0].k, kinds: out.map(x => x.k) });
       else found.push({ ...row, status: 'not-stated', lines: group.lines.slice(0, 4) });
     }

@@ -67,7 +67,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const lead = worst(parts);
   const population = row('population', lead);
   if (lead?.lines.length) {
-    const fits = lead.rx ? t => lead.rx.test(t) : t => SOMEONE.test(t) && (!lead.count || t.includes(lead.label));
+    const fits = lead.rx ? t => lead.rx.test(t) : t => SOMEONE.test(t) && (!lead.count || t.includes(lead.label)) && (!lead.shows || lead.shows(t) || !OTHERS.test(t));
     const lines = [...lead.lines].sort((a, b) => weigh(b) - weigh(a));
     population.paper = await ask(lead.ai ? 'What system was tested?' : 'Who or what took part in the study?', lines, fits) ?? cite(lines[0]);
     if (lead.status === 'different') population.why = lead.count ? `The claim says ${lead.claim.text}. The paper reports ${lead.label}.` : `The claim says ${lead.claim.text}. The study's own participants were ${lead.label}.`;
@@ -115,6 +115,8 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
 }
 /** Table rows as sentences, so a number in a table can confirm a value. */
 const tableLines = sections => sections.filter(s => s.kind === 'table').flatMap(t => t.sentences.map(s => ({ id: s.id, text: s.text, section: t.title, type: 'results' })));
+/** People around the participants. Their words must not stand as proof for the participants themselves. */
+const OTHERS = /\b(?:parents?|guardians?|mothers?|fathers?|caregivers?|teachers?|clinicians?|experimenters?)\b/i;
 const ADVICE = /\b(?:should|must|urge|recommend\w*|future|suggest\w*)\b/i;
 const weigh = s => (/\d/.test(s.text) ? 2 : 0) + (s.type === 'abstract' ? 2 : 0) + (/\b(?:recruit|enrol|took part|participated|randomi|were included)\w*/i.test(s.text) ? 1 : 0);
 const worst = list => list.find(p => p.status === 'different') ?? list.find(p => p.status === 'not-stated') ?? list[0];

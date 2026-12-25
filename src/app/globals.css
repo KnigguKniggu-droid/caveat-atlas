@@ -203,8 +203,9 @@ textarea.words:disabled { opacity: 1; border-color: transparent; -webkit-text-fi
   .compare tr { padding: 18px 0; border-top: 2px solid var(--ink); }
   .compare tbody th, .compare td { display: block; padding-left: 0; }
   .compare td { margin-top: 4px; padding-left: 12px; }
-  .compare td[data-name] b::before { content: attr(data-name) ': '; font-weight: 400; }
+  .compare td[data-name]::before { content: attr(data-name); display: block; font-size: 14px; }
   .accuracy th, .accuracy td { font-size: 15px; padding-right: 8px; }
+  .accuracy td { white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
