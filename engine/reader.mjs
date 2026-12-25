@@ -38,7 +38,7 @@ const kinds = (list, text) => list.filter(x => x.rx.test(text)).map(x => x.key);
 
 /** The people the study itself describes, with the sentences that say so. */
 function participants(own, animal) {
-  const lines = own.filter(s => s.type !== 'conclusion' && (animal ? ANIMAL : PART).test(s.text) && JOIN.test(s.text) && !/\b(?:should|must|urge|recommend\w*|future (?:studies|research)|exclu\w+ criteri\w+)\b/i.test(s.text));
+  const lines = own.filter(s => s.type !== 'conclusion' && (animal ? ANIMAL : PART).test(s.text) && JOIN.test(s.text) && !/\b(?:should|must|urge|recommend\w*|future (?:studies|research)|exclu\w+ criteri\w+|excluded (?:if|when|because|for))\b/i.test(s.text));
   const seen = { age: new Map(), sex: new Map(), level: new Map() };
   const add = (map, key, s) => map.set(key, [...(map.get(key) ?? []), s]);
   for (const s of lines) {
@@ -52,6 +52,23 @@ function participants(own, animal) {
 const FIT = { child: ['child'], teen: ['teen'], adult: ['adult', 'older'], older: ['older'] };
 const APART = { child: ['adult', 'older'], teen: ['older'], adult: ['child', 'teen'], older: ['child', 'teen'] };
 const NAMES = { child: 'children', teen: 'teenagers', adult: 'adults', older: 'older adults', female: 'women or girls', male: 'men or boys' };
+
+/** "Students with dyslexia": the illness is a part of who was studied. Without it in the study's own text, the group is not confirmed. */
+const ILL = /\b(?:patients?|participants?|people|persons?|individuals|men|women|adults?|children|kids|teen(?:s|agers?)|adolescents?|girls|boys|students?|pupils|workers?|athletes|cyclists|runners|veterans|smokers?|mice|rats|dogs|cats) (?:with|who have|who had|living with|diagnosed with|suffering from) ((?:[\w-]+ ?){1,4})/i;
+/** "Healthy adults", "novice nurses", "rural families": a describing word that the study never uses leaves the group open. Each has the words that count as the same. */
+const TRAITS = { healthy: 'health(?:y|ier)|volunteers', novice: 'novices?|beginners?|inexperienced|untrained', beginner: 'novices?|beginners?|inexperienced|untrained', expert: 'experts?|experienced|professional', elite: 'elite|professional|national|international|competitive', trained: 'trained|athletes?|experienced|training experience', untrained: 'untrained|sedentary|inactive|recreational', sedentary: 'sedentary|inactive|untrained|physical inactivity', rural: 'rural|villages?|remote', urban: 'urban|city|cities|metropolitan', 'low-income': 'low[- ]income|poverty|poor|disadvantaged|deprived|socio-?economic\\w*', pregnant: 'pregnan\\w+|gestation\\w*', postmenopausal: 'post-?menopaus\\w+', diabetic: 'diabet\\w+|T[12]DM?', obese: 'obes\\w+|BMI|body mass index', overweight: 'overweight|obes\\w+|BMI|body mass index', autistic: 'autis\\w+|ASD', depressed: 'depress\\w+|MDD', deaf: 'deaf\\w*|hearing', hospitalized: 'hospitali[sz]ed|in-?patients?|admitted|hospital', hospitalised: 'hospitali[sz]ed|in-?patients?|admitted|hospital', premature: 'premature|pre-?term', preterm: 'premature|pre-?term' };
+const TRAIT_BEFORE = new RegExp(`\\b(${Object.keys(TRAITS).join('|')}) (?:[\\w-]+ ){0,2}?(?:pensioners?|seniors?|patients?|participants?|people|volunteers?|individuals|men|women|adults?|children|kids|teen(?:s|agers?)|adolescents?|girls|boys|students?|pupils|workers?|nurses?|athletes|cyclists|runners|smokers?|infants?|babies|families|residents|mothers|drivers?|programmers?|mice|rats)\\b`, 'i');
+function trait(claim, own) {
+  const m = TRAIT_BEFORE.exec(claim); if (!m) return null; const same = new RegExp(`\\b(?:${TRAITS[m[1].toLowerCase()]})\\b`, 'i');
+  return own.some(s => same.test(s.text)) ? null : { start: m.index, end: m.index + m[0].length, text: m[0], words: m[1] };
+}
+export function illness(claim, own) {
+  const m = ILL.exec(claim); if (!m) return trait(claim, own);
+  const words = m[1].split(/\b(?:who|that|and|or|by|in|on|at|for|after|during|when|than|to|from|more|less|remember\w*|improv\w*|reduc\w*|increas\w*|lower\w*|had|have|has|gets?|is|are|was|were|can|did|do|does)\b/i)[0].trim(), keys = terms(words); if (!keys.length) return null;
+  const known = keys.some(k => own.some(s => terms(s.text).some(t => t === k || (k.length > 4 && t.slice(0, 4) === k.slice(0, 4)))));
+  const start = m.index, end = m.index + m[0].length - m[1].length + words.length;
+  return known ? trait(claim, own) : { start, end, text: claim.slice(start, end), words };
+}
 
 /** Compares one describing word at a time. One clear mismatch is enough. */
 export function people(claim, own) {
@@ -185,7 +202,7 @@ const mainPart = text => { const rest = text.replace(/^(?:Despite|Although|While
 export function notes(claim, own, all) {
   const out = [], cause = CAUSE.exec(claim), design = own.find(s => (s.type === 'abstract' || s.type === 'methods') && SURVEY.test(s.text));
   if (cause && design && !own.some(s => (s.type === 'abstract' || s.type === 'methods') && TRIAL.test(s.text))) out.push({ kind: 'cause', words: cause[0], quote: SURVEY.exec(design.text)[0], sentenceId: design.id });
-  const versus = /\b(?:more|better|worse|less|fewer|higher|lower|faster) than [^,.;]{3,40}|\b(?:compared (?:with|to)|versus|vs\.?|instead of) [^,.;]{3,40}/i.exec(claim);
+  const versus = /\b(?:more|better|worse|less|fewer|higher|lower|faster) than [^,.;]{3,40}(?![\w-])|\b(?:compared (?:with|to)|versus|vs\.?|instead of) [^,.;]{3,40}(?![\w-])/i.exec(claim);
   if (versus) out.push({ kind: 'comparison', words: versus[0].trim() });
   // The conditions can all match while the result does not. The paper's own "no difference" sentence is shown for the reader to judge.
   const asked = NONE.test(claim) || /\b(?:not?|never|nothing|without)\b/i.test(claim) ? [] : parse(claim).outcomes.slice(0, 2), did = parse(claim).exposures;
@@ -198,8 +215,8 @@ export function notes(claim, own, all) {
   return out;
 }
 // ---------- does the effect go the way the claim says? ----------
-const UP = /\b(?:increas\w*|rais(?:e|es|ed|ing)|elevat\w*|higher|greater|grew|grow(?:s|th)?|boost\w*|enhanc\w*|improv\w*|better|rose)\b/gi, DOWN = /\b(?:reduc\w*|decreas\w*|lower(?:s|ed|ing)?|declin\w*|drop(?:s|ped)?|fell|fewer|less|cut(?:s|ting)?|diminish\w*|impair\w*|worse\w*|shorter)\b/gi;
-const RISE = /^(?:increas|rais|elevat|boost|enhanc|improv)/i, FALL = /^(?:reduc|decreas|lower|cut|halv|slash|diminish|impair|worsen)/i;
+const UP = /\b(?:increas\w*|rais(?:e|es|ed|ing)|elevat\w*|higher|greater|grew|grow(?:s|th)?|boost\w*|enhanc\w*|improv\w*|better|rose)\b/gi, DOWN = /\b(?:reduc\w*|decreas\w*|lower(?:s|ed|ing)?|declin\w*|drop(?:s|ped)?|fell|fewer|less|cut(?:s|ting)?|diminish\w*|impair\w*|worse\w*|shorter|mitigat\w*|alleviat\w*|attenuat\w*)\b/gi;
+const RISE = /^(?:increas|rais|elevat|boost|enhanc|improv)/i, FALL = /^(?:reduc|decreas|lower|cut|halv|slash|diminish|impair|worsen|mitigat|alleviat|attenuat)/i;
 /** Reads the claim's main verb and the paper's own sentences about the same outcome. It only ever asks the reader to look; it never sets a status. */
 export function direction(claim, own) {
   const read = parse(claim); if (!read.verb || /\b(?:not?|never|without)\b/i.test(claim)) return null;
@@ -208,19 +225,20 @@ export function direction(claim, own) {
   const known = read.outcomes[0], tail = claim.slice(read.verb.end).split(/\b(?:by|in|for|among|with|when|after|during|within|at|to|from)\b|[,.;]/i)[0], words = known ? null : terms(tail);
   if (!known && !words.length) return null;
   const names = s => known ? known.rx.exec(s) : words.every(w => terms(s).includes(w)) ? new RegExp(escapeText(words.at(-1).slice(0, 6)), 'i').exec(s) : null;
-  let same = 0; const other = [];
+  let same = 0, bare = 0; const other = [], cause = read.exposures.filter(x => x.rx);
   for (const s of own) {
     if (!['abstract', 'results', 'conclusion'].includes(s.type) || s.text.length > 500 || NONE.test(s.text) || START.test(s.text)) continue;
     const at = names(s.text); if (!at) continue;
     const near = rx => [...s.text.matchAll(rx)].filter(m => !/[,;:]/.test(m.index < at.index ? s.text.slice(m.index, at.index) : s.text.slice(at.index, m.index))).map(m => m.index < at.index ? at.index - m.index - m[0].length : m.index - at.index - at[0].length).filter(d => d >= 0 && d < 45).sort((a, b) => a - b)[0] ?? Infinity;
     const u = near(UP), d = near(DOWN); if (u === d) continue;
-    if ((u < d) === up) same++; else other.push(s);
+    // "Suicide deaths rose" agrees with "minimum wages raised suicide deaths" only if the sentence also names the minimum wage.
+    if ((u < d) !== up) other.push(s); else if (cause.length && !cause.some(x => x.rx.test(s.text))) bare++; else same++;
   }
-  if (!same && other.length) { const s = other.find(x => x.type === 'abstract') ?? other[0]; return { kind: 'direction', words: main, quote: s.text, sentenceId: s.id }; }
+  if (!same && !bare && other.length) { const s = other.find(x => x.type === 'abstract') ?? other[0]; return { kind: 'direction', words: main, quote: s.text, sentenceId: s.id }; }
   return same ? null : { kind: 'unsure', words: main };
 }
 // Every form of a direction word, for claims that stay close to the paper's own sentence.
-const TURN = { up: /^(?:increas\w*|rais(?:e[sd]?|ing)|elevat\w*|higher|greater|larger|more|enhanc\w*|improv\w*|better|rose|grew|longer|faster|strengthen\w*|promot\w*)$/i, down: /^(?:decreas\w*|reduc\w*|lower(?:s|ed|ing)?|smaller|fewer|less|impair\w*|worsen\w*|worse|declin\w*|fell|shorter|slower|weaken\w*|inhibit\w*|suppress\w*|diminish\w*)$/i };
+const TURN = { up: /^(?:increas\w*|rais(?:e[sd]?|ing)|elevat\w*|higher|greater|larger|more|enhanc\w*|improv\w*|better|rose|grew|longer|faster|strengthen\w*|promot\w*)$/i, down: /^(?:decreas\w*|reduc\w*|lower(?:s|ed|ing)?|smaller|fewer|less|impair\w*|worsen\w*|worse|declin\w*|fell|shorter|slower|weaken\w*|inhibit\w*|suppress\w*|diminish\w*|mitigat\w*|alleviat\w*|attenuat\w*)$/i };
 const turnOf = w => TURN.up.test(w) ? 'up' : TURN.down.test(w) ? 'down' : null;
 /** "did not increase", "no significant increase": the direction word is denied. "not only increased" is not. */
 const denied = (words, i) => { for (let k = i - 1; k >= Math.max(0, i - 5); k--) { if (/^(?:but|and|while|whereas|[,;:])$/i.test(words[k])) return false; if (/^(?:not|no|never|neither|nor|without|cannot|failed|fails|didn|doesn|don|unable)$/i.test(words[k])) return !/^only$/i.test(words[k + 1]); } return false; };

@@ -22,3 +22,7 @@ test('a plain paragraph with DOIs still works', () => {
   const list = parseDraft('Handwriting helps children (10.3389/fpsyg.2023.1219945). Phones distract [1].\n\nReferences\n[1] Ward A. Brain drain. 2017. doi:10.1086/691462');
   assert.deepEqual(list.map(s => s.ids), [['10.3389/fpsyg.2023.1219945'], ['10.1086/691462']]);
 });
+test('a numbered list and a BibTeX block work together', () => {
+  const list = parseDraft(`Handwriting helps children \\cite{vdw2024}. Phones distract students [2].\n\nReferences\n1. Smith A. Other. 2019. doi:10.1000/one\n2. Ward A. Brain drain. 2017. doi:10.1086/691462\n${bib}`);
+  assert.deepEqual(list.map(s => s.ids), [['10.3389/fpsyg.2023.1219945'], ['10.1086/691462']]);
+});

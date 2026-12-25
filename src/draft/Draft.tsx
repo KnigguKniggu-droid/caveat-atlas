@@ -48,7 +48,7 @@ export function Draft() {
           : <button key="run" ref={main} type="button" className="go" onClick={() => void run()} disabled={text.trim().length < 20}>Check every citation</button>}
         {finished && flagged.length > 0 && !busy && <button type="button" className={css.plain} onClick={() => void navigator.clipboard.writeText(withNotes(result!.text, sentences, pairs)).then(() => setCopied(true), () => setMessage('Your browser blocked copying.'))}>{copied ? 'Copied' : 'Copy the draft with notes'}</button>}
         {!result && <button type="button" className={css.plain} onClick={() => { setText(SAVED.text); setMessage(''); }}>Use our example</button>}
-        <p role="status">{message || (result?.saved ? `Saved output from our engine, run on ${result.saved}.` : 'Your draft stays on this device. Our server gets only the DOIs, or a title when a reference has no DOI.')}</p>
+        <p role="status">{message || (result?.saved ? `Saved output from our engine, run on ${result.saved}.` : 'Your draft stays on this device. Our server gets only the DOIs, or a title when a BibTeX entry has no DOI.')}</p>
       </div>
       {pairs.length > 0 && <>
         {finished && <h3 className={css.sum}>{flagged.length ? `${plural(flagged.length, 'citation')} of ${pairs.length} ${flagged.length === 1 ? 'needs' : 'need'} a second look.` : read ? 'No difference found. That does not mean every claim is right.' : 'We could not open these papers, so nothing was checked.'}</h3>}
@@ -76,7 +76,7 @@ function Item({ pair, stopped }: { pair: Pair; stopped: boolean }) {
       <div>
         <p>{pair.claim}</p>
         {differs.map(r => <p key={r.key} className={css.proof}><em>{r.claim!.text}</em> The paper says: <q>{r.paper!.quote}</q></p>)}
-        {pair.against && <p className={css.proof}>The paper seems to say the opposite direction: <q>{pair.against}</q></p>}
+        {pair.against && <p className={css.proof}>This sentence may point the other way: <q>{pair.against}</q></p>}
         {pair.none && <p className={css.proof}>The paper also reports finding no difference or no link: <q>{pair.none}</q></p>}
         <p className={css.meta}>{pair.retracted && <strong>Retracted. </strong>}{pair.title ?? pair.id}{pair.source && `, ${pair.source}`}. {pair.state === 'done' && <a href={`#${new URLSearchParams({ claim: pair.claim, paper: pair.id })}`} aria-label={`See all five conditions: ${pair.claim}`}>See all five conditions</a>}</p>
       </div>

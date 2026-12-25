@@ -2,13 +2,16 @@ import { Model } from './runtime.mjs';
 import { check } from './check.mjs';
 import { MODELS } from './models.mjs';
 
+/** The same pairs in the same order give the same numbers, so the last answers are kept. Whole lists only: 8-bit scores move when a batch changes. */
+const keep = (run, most = 96) => { const seen = new Map(); return pairs => { const key = JSON.stringify(pairs), hit = seen.get(key) ?? run(pairs); seen.delete(key); seen.set(key, hit); hit.catch(() => seen.delete(key)); if (seen.size > most) seen.delete(seen.keys().next().value); return hit; }; };
+
 let loading = null, watchers = new Set();
 function load() {
   if (loading) return loading;
   const total = MODELS.reduce((n, m) => n + m.bytes, 0); let done = 0;
   const onBytes = n => { done += n; for (const f of watchers) f({ step: 'models', done: Math.min(done, total), total }); };
   loading = (async () => { const out = []; for (const m of MODELS) out.push(await Model.load(m, onBytes)); return out; })().then(([rank, qa]) => ({
-    rank: pairs => rank.score(pairs), qaAll: pairs => qa.answer(pairs),
+    rank: keep(pairs => rank.score(pairs)), qaAll: keep(pairs => qa.answer(pairs)),
     qa: async (question, context) => { const [a] = await qa.answer([[question, context]]); return { answer: a.text, noAnswer: 1 / (1 + Math.exp(a.score - a.none)) }; },
   }));
   loading.catch(() => { loading = null; });

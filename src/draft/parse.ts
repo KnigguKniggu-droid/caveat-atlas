@@ -162,21 +162,24 @@ const FRAGMENT = /^(?:not|no|nor|in|on|at|for|with|without|to|by|from|than|of|as
 
 /** Splits a draft into claims and gives each one the papers it cites. Everything happens on this device. */
 export function parseDraft(draft: string): Sentence[] {
+  const bib = BIB.exec(draft);
+  return bib ? split(draft.slice(0, bib.index), bibtex(draft.slice(bib.index))) : split(draft, []);
+}
+function split(draft: string, extra: Entry[]): Sentence[] {
   // Word and Google Docs add hard spaces and their own line ends. Every replacement keeps its length.
   const text = draft.replace(/[\r\u00a0\u2007\u2009\u200a\u200b\u202f\u2060\ufeff]/g, ' ').replace(/[\v\f\u0085\u2028\u2029]/g, '\n');
-  const bib = BIB.exec(text); if (bib) return read(text, bib.index, bibtex(text.slice(bib.index)));
   const heads = [...text.matchAll(/^[ \t#*_>]*(?:\d{1,2}\.?[ \t]+)?(references?(?: list| cited)?|list of references|works cited|literature(?: cited)?|bibliography|références|bibliographie|referencias|bibliografía|referências|bibliografia|literatur(?:verzeichnis)?|sources|citations|(?:foot|end)?notes)[ \t:*_]*$/gim)];
   const head = heads.find(m => !/^(?:sources|citations|(?:foot|end)?notes)$/i.test(m[1]) || idsIn(text.slice(m.index)).length > 0);
-  if (head) return read(text, head.index, references(text.slice(head.index + head[0].length)));
+  if (head) return read(text, head.index, [...references(text.slice(head.index + head[0].length)), ...extra]);
   // Without a heading, a list at the end counts only when the text above it cites from it.
   for (const m of text.matchAll(/\n[ \t]*(?=\S)/g)) {
     const at = m.index, tail = text.slice(at), blank = /\n[ \t\r]*$/.test(text.slice(0, at)), n = markOf(tail.trimStart());
     if (!(n === 1 || (blank && (n || AUTHOR.test(tail.trimStart()))))) continue;
     const entries = references(tail), own = entries.filter(e => e.id && e.year).length; if (!own || (!n && own < entries.length / 2)) continue;
     const found = citations(text.slice(0, at), entries), direct = new Set(idsIn(text.slice(0, at)).map(x => x.id));
-    if (found.some(c => c.ids.some(id => !direct.has(id)))) return read(text, at, entries);
+    if (found.some(c => c.ids.some(id => !direct.has(id)))) return read(text, at, [...entries, ...extra]);
   }
-  return read(text, text.length, []);
+  return read(text, text.length, extra);
 }
 
 function read(text: string, cut: number, entries: Entry[]): Sentence[] {

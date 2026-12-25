@@ -5,7 +5,7 @@ import * as L from './conditions/lexicon.mjs';
 import { acidity, count, country, crowd, figure, kind, measured, trim, unseen, when } from './fields.mjs';
 import { findClosest } from './closest.mjs';
 import CLOSEST from './closest.weights.json' with { type: 'json' };
-import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll } from './reader.mjs';
+import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll, illness } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const YOU = /\b(?:(?:cells|neurons|bacteria) in your \w+|[Yy]our (?:eyes|brain|heart|body|gut|skin|bones|muscles|lungs|teeth|liver|joints|blood|life|risk|memory|grades)|[Yy]ou)\b/;
@@ -36,7 +36,11 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const step = () => onProgress({ step: 'compare', done: ++done, total });
   onProgress({ step: 'rank', done: 0, total: at.length });
   const human = SOMEONE.test(claim.replace(YOU, ' ')) ? null : YOU.exec(claim), asked = human ? claim.replace(YOU, 'people') : claim;
-  const base = await checkConditions({ claim: asked, paper: text, models });
+  const base = await checkConditions({ claim: asked, paper: text });
+  // The ranker never changes a status here, only the sentence to show. So it runs when a shown row needs that sentence, always with the same full list: 8-bit scores move when a batch changes.
+  let ranks; const pick = async of => { ranks ??= checkConditions({ claim: asked, paper: text, models }).then(r => Object.fromEntries(r.rows.map(x => [x.condition, x]))); const spot = located(at, ...of(await ranks)); return spot ? [spot.s] : []; };
+  // An open row gets its sentence from the finder at the end, so the models do not look for one before that.
+  const shown = async part => { if (!part || (part.status === 'not-stated' && own.length && models?.rank)) return false; if (part.pick) part.lines = await pick(part.pick); return part.lines.length > 0; };
   const ranked = performance.now(); step();
   const old = Object.fromEntries(base.rows.map(r => [r.condition, r])), read = parse(claim);
   const ask = async (question, lines, ok, max = 95) => {
@@ -63,21 +67,21 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
     const species = who.status !== 'different' || !L.GROUPS[who.claim] || !L.GROUPS[who.paper];
     const spot = located(at, who.quote);
     // "You" only names a group when the study was not done in people.
-    if (species && !(human && who.status !== 'different') && !(group.found.length && who.status !== 'different')) parts.push({ claim: whoSpan, status: who.status === 'not_stated' || (who.status === 'same' && !named(whoSpan.text, own)) ? 'not-stated' : who.status, lines: spot ? [spot.s] : [], label: who.paper });
+    if (species && !(human && who.status !== 'different') && !(group.found.length && who.status !== 'different')) parts.push({ claim: whoSpan, status: who.status === 'not_stated' || (who.status === 'same' && !named(whoSpan.text, own)) ? 'not-stated' : who.status, lines: spot ? [spot.s] : [], label: who.paper, pick: r => [r.who.quote] });
   }
   parts.push(...group.found);
   // A dish is not a patient: the claim names people, the study names no participants and calls itself in vitro.
   const dish = !group.lines.length && SOMEONE.test(claim) && !/\bcells?\b/i.test(claim) && at.filter(s => s.type === 'abstract' && /\bin vitro\b|\bcell culture\b|\bcell lines?\b/i.test(s.text));
   if (dish?.length && !parts.some(p => p.status !== 'not-stated')) { const put = claimSpan(claim, '', L.HUMAN); if (put) { parts.length = 0; parts.push({ claim: put, status: 'different', lines: dish, label: 'cells in a dish' }); } }
   const size = (old.setting.details ?? []).find(d => /^sample size/.test(d.why) && d.claim);
-  if (size) { const spot = located(at, size.quote), put = claimSpan(claim, size.claim); if (put) parts.push({ claim: put, status: size.status === 'not_stated' ? 'not-stated' : size.status, lines: spot ? [spot.s] : [], label: size.paper, count: true }); }
+  if (size) { const spot = located(at, size.quote), put = claimSpan(claim, size.claim); if (put) parts.push({ claim: put, status: size.status === 'not_stated' ? 'not-stated' : size.status, lines: spot ? [spot.s] : [], label: size.paper, count: true, pick: r => [r.setting.details[old.setting.details.indexOf(size)].quote] }); }
   const many = !size && count(claim, own, all), metal = kind(claim, 'population', own, all);
   if (many) parts.push(many);
   const whole = size?.status === 'not_stated' && crowd(claim, own, all); if (whole) { const i = parts.findIndex(p => p.count); parts[i < 0 ? parts.length : i] = whole; }
   if (metal && !parts.length) parts.push(metal);
   let lead = worst(parts); const less = lead?.status === 'same' && !lead.ai && !lead.count && narrowed(claim, lead.claim, group, own, all); if (less) lead = { claim: less.claim, status: 'not-stated', lines: less.lines.length ? less.lines : lead.lines };
   const population = row('population', lead);
-  if (lead?.lines.length) {
+  if (await shown(lead)) {
     const fits = lead.rx ? t => lead.rx.test(t) : t => SOMEONE.test(t) && (!lead.count || t.includes(lead.label)) && (!lead.shows || lead.shows(t) || !OTHERS.test(t));
     const lines = [...lead.lines].sort((a, b) => weigh(b) - weigh(a));
     population.paper = await ask(lead.ai ? 'What system was tested?' : 'Who or what took part in the study?', lines, fits) ?? cite(lines[0]);
@@ -88,26 +92,26 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
 
   // Method
   let did = design(claim, own) ?? exposure(read, claim, own, all);
-  if (!did || (did.status === 'not-stated' && !read.exposures.length)) { const told = [clause(claim, read), await tell('What causes the effect?')].find(t => t && !read.outcomes.some(o => o.claim.start < t.end && o.claim.end > t.start)); if (told && !(population.claim && told.start < population.claim.end && told.end > population.claim.start)) did = phrase(told, own) ?? did; }
+  if (!did || (did.status === 'not-stated' && !read.exposures.length)) { const free = t => t && !read.outcomes.some(o => o.claim.start < t.end && o.claim.end > t.start) ? t : null, told = free(clause(claim, read)) ?? free(await tell('What causes the effect?')); if (told && !(population.claim && told.start < population.claim.end && told.end > population.claim.start)) did = phrase(told, own) ?? did; }
   const sort = kind(claim, 'method', own, all); if (sort && (sort.status === 'different' || did?.status !== 'same' || (sort.status !== 'same' && overlap(sort.claim, did.claim)))) did = sort;
   // The other words of a phrase do not confirm a word that the paper never uses.
   if (did?.status === 'same' && !did.rx && !design(claim, own) && unseen(did.claim.text, all)) did = { claim: did.claim, status: 'not-stated', lines: [] };
   const tag = did?.status === 'same' && narrowed(claim, did.claim, null, own, all); if (tag) did = { claim: tag.claim, status: 'not-stated', lines: did.lines };
   const method = row('method', did);
-  if (did?.lines.length) { method.paper = await closest(`${did.claim.text}: what the study did`, did.lines.filter(s => !ADVICE.test(s.text)).length ? did.lines.filter(s => !ADVICE.test(s.text)) : did.lines); if (did.status === 'different') method.why = `The claim is about ${did.claim.text}. The study is about ${did.label}.`; }
+  if (await shown(did)) { method.paper = await closest(`${did.claim.text}: what the study did`, did.lines.filter(s => !ADVICE.test(s.text)).length ? did.lines.filter(s => !ADVICE.test(s.text)) : did.lines); if (did.status === 'different') method.why = `The claim is about ${did.claim.text}. The study is about ${did.label}.`; }
   step();
 
   // Setting: dose, duration, temperature or place. Every stated part must be found before the row says "same".
   const topic = terms(claim).filter(t => !/^\d/.test(t)), found = [];
   for (const x of [length(claim, own, topic, read.exposures[0]?.rx), place(claim, own, all), doses(claim, own)]) if (x && !found.some(f => f.claim.start < x.claim.end && f.claim.end > x.claim.start)) found.push(x);
-  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote, d.paper); if (put && d.status === 'same' && NATION.test(put.text) && !all.some(s => new RegExp(`\\b${put.text.slice(0, 5)}`).test(s.text))) d.status = 'not_stated'; if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper }); }
+  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote, d.paper); if (put && d.status === 'same' && NATION.test(put.text) && !all.some(s => new RegExp(`\\b${put.text.slice(0, 5)}`).test(s.text))) d.status = 'not_stated'; if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper, pick: r => [r.setting.details[old.setting.details.indexOf(d)].quote, d.paper] }); }
   for (const x of [when(claim, own, all), acidity(claim, own), kind(claim, 'setting', own, all)]) if (x && !found.some(f => overlap(f.claim, x.claim))) found.push({ ...x, rx: null });
   const land = country(claim, all); if (land) { const i = found.findIndex(f => overlap(f.claim, land.claim)); land.rx = null; if (i < 0) found.push(land); else if (found[i].status === 'not-stated') found[i] = land; }
   if (method.claim && !did.sure) for (const f of found) method.claim = trim(method.claim, f.claim);
   // "240 German students": a different place keeps its own row, and the group keeps the other words.
   if (population.claim && population.status !== 'different') for (const f of found) if (f.status === 'different') population.claim = trim(population.claim, f.claim);
   const clear = found.filter(f => !population.claim || !overlap(f.claim, population.claim)), spotted = worst(clear.length ? clear : found), setting = row('setting', spotted);
-  if (spotted?.lines.length) {
+  if (await shown(spotted)) {
     setting.paper = (spotted.rx && await ask(spotted.time ? 'How long did it last?' : 'Where was the study done?', spotted.lines, t => spotted.rx.test(t))) ?? await closest(`${spotted.claim.text} ${claim}`, spotted.lines);
     if (spotted.status === 'different') setting.why = `The claim says ${spotted.claim.text}. The paper gives ${spotted.label}.`;
   }
@@ -119,7 +123,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   what ??= measured(claim, own);
   if (!what) { const told = await tell('What outcome changed?'); if (told) what = phrase(told, own); }
   const measure = row('measure', what);
-  if (what?.lines.length) {
+  if (await shown(what)) {
     if (what.status === 'different') { measure.paper = await ask('What was measured or recorded?', what.lines, t => what.rx.test(t)) ?? await closest('what the study measured', what.lines); measure.why = `The claim says ${what.claim.text}. We found no test of that in the study's own methods or results.`; }
     else measure.paper = await closest(claim, what.lines);
   }
@@ -129,13 +133,16 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const numbers = at.filter(s => !s.prior).concat(tableLines(sections)), sum = result(amount(claim, numbers), figure(claim, numbers)), value = row('value', sum);
   // A number keeps its own row. The method keeps the words around it.
   if (method.claim && value.claim && !did?.sure) method.claim = trim(method.claim, value.claim);
-  if (sum?.lines.length) value.paper = await closest(claim, sum.lines);
+  if (await shown(sum)) value.paper = await closest(claim, sum.lines);
   step();
 
   const rows = [population, method, setting, measure, value];
   // The study's own finding, nearly word for word, cannot differ from the study.
   const told = rows.some(r => r.status === 'different') ? reported(claim, own) : [];
   for (const r of rows) if (r.status === 'different') { const hit = told.find(x => saysAll(x, r.claim.text)); if (hit) { r.status = 'same'; r.paper = cite(hit.s); r.why = ''; } }
+  // A group with an illness that the study never names is not the study's group.
+  const ill = population.status === 'same' ? illness(claim, own) : null;
+  if (ill) { population.status = 'not-stated'; population.claim = { start: ill.start, end: ill.end, text: ill.text }; population.paper = null; population.why = `We did not find “${ill.words}” in the study's own text.`; for (const r of rows) if (r !== population && r.claim && overlap(r.claim, population.claim)) { r.claim = null; r.paper = null; r.status = 'not-stated'; r.why = ''; } }
   // One claim word belongs to one condition.
   const taken = []; for (const r of rows) { if (!r.claim) continue; if (taken.some(t => t.start < r.claim.end && t.end > r.claim.start)) { r.claim = null; r.paper = null; r.status = 'not-stated'; r.why = ''; } else taken.push(r.claim); }
   // For an open row, a small trained model picks the study's own sentence that a reader should look at. It never sets a status.

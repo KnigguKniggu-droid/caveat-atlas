@@ -120,7 +120,7 @@ After that run we changed which sentence the app quotes for some rows, and we ad
 
 An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong and used that set for practice from then on.
 
-We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never says that a paper contradicts a claim.
+We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.
 
 **Random new papers, every day.** A GitHub job picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. On December 25, 2026 it read 60 papers ([run](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51824328393)):
 

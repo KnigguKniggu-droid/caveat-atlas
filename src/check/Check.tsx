@@ -72,7 +72,10 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
       setModels('ready'); setResult(checked); setOrigin({ kind: 'live' }); setPhase('done'); setProgress(null);
       setActive(lead(checked.rows));
       // The box that had the focus was disabled during the run. Put the focus on the result.
-      requestAnimationFrame(() => { if (document.activeElement === document.body) band.current?.focus({ preventScroll: true }); });
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) band.current?.focus({ preventScroll: true });
+        if (matchMedia('(max-width: 699px)').matches) band.current?.scrollIntoView({ block: 'center' }); // on a phone the result is below the claim
+      });
     } catch (error) {
       if (mine !== run.current || (error as Error).name === 'AbortError') return;
       const reason = (error as Error).name === 'TimeoutError' ? 'The paper service took too long.' : (error as Error).message || 'The check did not finish.';
@@ -149,7 +152,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
         <div className="verdict">
           <h2 ref={band} tabIndex={-1}>{result && paper?.retracted && <strong>Retracted paper. </strong>}{backwards && !foreign(claim) && <strong>Check the direction. </strong>}{result && paper ? (foreign(claim) ? 'This check reads English claims only' : headline(rows, paper.coverage)) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
           {note && paper && <p className="note">{note}</p>}
-          {!note && backwards && <p className="note">Your claim says &ldquo;{backwards.words}&rdquo;. A sentence in the paper seems to say the opposite. It is quoted below.</p>}
+          {!note && backwards && <p className="note">Your claim says &ldquo;{backwards.words}&rdquo;. A sentence in the paper may point the other way. Read it below.</p>}
           {!note && !backwards && rows.some(r => r.status === 'same') && <p className="note">No red does not mean no problem. The check misses many real differences, so read the quotes.</p>}
           {note && paper && <Copy label="Copy the caveat" text={() => signed(note, paper)} />}
           {result && !isPasted(source) && <Copy label="Copy link" text={link} title="The link contains your claim." />}
@@ -171,7 +174,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
             );
           })}
         </ol>
-        {result && <Notes notes={result.notes} skipped={unread(claim, rows, result.notes.map(n => n.words))} wrong={unrelated(rows) || (!!paper && offTopic(claim, paper))} peer={EXAMPLES.find(x => x.paperId === source && x.claim === claim)?.peer} />}
+        {result && <Notes notes={result.notes} skipped={unread(claim, rows, result.notes.map(n => n.words))} wrong={unrelated(rows) || (!!paper && rows.filter(r => r.status === 'same').length < 2 && offTopic(claim, paper))} peer={EXAMPLES.find(x => x.paperId === source && x.claim === claim)?.peer} />}
       </section>
     </main>
   );

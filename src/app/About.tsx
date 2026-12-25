@@ -59,7 +59,7 @@ export function About() {
         </div>
         <h3 className="wide">Models we tested</h3>
         <div className="trio">
-          <p><b>A stock model that labels claims.</b> On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never says a paper contradicts a claim.</p>
+          <p><b>A stock model that labels claims.</b> On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.</p>
           <p><b>Our own claim model.</b> On 125 new claims, written by an AI assistant, it answered 50 and was right 48 times. But it backed 15 of 30 claims that had one wrong detail, so we left it out.</p>
           <p><b>Our own figure model.</b> On 656 panels from 263 papers it never saw, it named 384 and was right 365 times. It stays silent on the rest. We hid one kind, scatter plots, after seeing this test, so the number is slightly optimistic.</p>
         </div>
