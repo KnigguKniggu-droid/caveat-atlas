@@ -1,0 +1,78 @@
+// Blind test A: 36 claims on 12 open-access papers, run once on the frozen engine. Columns: right and said for Different, right and said for Same, real differences found and present.
+const TEST: [string, number, number, number, number, number, number][] = [
+  ['Who or what', 2, 3, 25, 27, 2, 5],
+  ['Method', 0, 0, 23, 27, 0, 5],
+  ['Setting', 2, 2, 13, 13, 2, 5],
+  ['Measure', 3, 3, 19, 20, 3, 6],
+  ['Value', 0, 0, 3, 3, 0, 4],
+];
+const of = (a: number, b: number) => (b ? `${a} of ${b}` : 'never said');
+
+export function About() {
+  return (
+    <>
+      <section className="about accuracy" id="accuracy" aria-labelledby="accuracy-title">
+        <h2 id="accuracy-title">How often is it right?</h2>
+        <div className="counts">
+          <p><b>7 of 8</b> times it said Different, it was right.</p>
+          <p><b>83 of 90</b> times it said Same, it was right.</p>
+          <p><b>7 of 25</b> real differences were found. It misses most of them, so no red does not mean no problem.</p>
+        </div>
+        <div className="columns">
+          <div>
+            <p>We froze the engine, then ran it once on 36 new claims about 12 open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
+            <p>An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong, used that set for practice from then on, and wrote the set above for the final test.</p>
+            <p>We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never says a paper contradicts a claim.</p>
+            <h3>Two mistakes it still makes</h3>
+            <p>Claim: mice improved &ldquo;after just three days&rdquo; with toys and a wheel. It says Same, because the paper gives the mice &ldquo;3 days of habituation&rdquo;. That was a different step of the study.</p>
+            <p>Claim: &ldquo;healthy pensioners&rdquo; got better memory scores from games. It says Same, because the paper studied elderly people. They were patients with chronic schizophrenia.</p>
+          </div>
+          <table>
+            <caption>Blind test by condition</caption>
+            <thead><tr><th scope="col">Condition</th><th scope="col">Different, right</th><th scope="col">Same, right</th><th scope="col">Real differences found</th></tr></thead>
+            <tbody>{TEST.map(([name, a, b, c, d, e, f]) => <tr key={name}><th scope="row">{name}</th><td>{of(a, b)}</td><td>{of(c, d)}</td><td>{of(e, f)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="about" id="limits" aria-labelledby="limits-title">
+        <h2 id="limits-title">What a result means, and what it does not</h2>
+        <div className="columns">
+          <div>
+            <p><b>Different:</b> the sentence we quote describes something other than your claim. It does not mean the claim is false, the paper is wrong or anyone made a mistake. Another study may support the claim.</p>
+            <p><b>Same:</b> the words for that condition match. It does not mean the result is true or the study is strong.</p>
+            <p><b>Not confirmed:</b> we did not find a clear sentence in the text we read. The paper may still state it.</p>
+          </div>
+          <div>
+            <p>The AI can choose the wrong sentence, including one about an earlier study. Read the quote in its place before you use it.</p>
+            <p>It reads English text. It does not judge study quality, sample size, statistics or bias. Sometimes only the abstract is open, and we say so.</p>
+            <p>Do not use it to grade a student, accuse an author or make a health decision.</p>
+          </div>
+        </div>
+        <h3>Your data</h3>
+        <p className="wide">The AI runs in your browser. When you check one paper, your claim and any pasted text stay on your device; our server receives only the DOI or PMC number and asks the open databases for the paper. When you press &ldquo;Find papers for this claim&rdquo;, the claim goes through our server to Europe PMC and OpenAlex. Our host may log requests and IP addresses. We have no accounts, no analytics and no database. A link you copy contains your claim.</p>
+      </section>
+
+      <footer className="about credits" id="credits" aria-labelledby="credits-title">
+        <h2 id="credits-title">Credits</h2>
+        <div className="columns">
+          <div>
+            <h3>What is new</h3>
+            <p>Caveat Atlas began as our entry to the STEM2Connect AI Hackathon, where it won Gold Tier. That version showed saved examples. For SLAY HACKS we wrote a new app: the live check, the condition engine, the paper service, the comparison table and this screen. We kept the name and the idea. AI coding assistants wrote much of the code under our direction.</p>
+            <h3>Papers and data</h3>
+            <p>PubMed Central open data, NCBI BioC, <a href="https://europepmc.org">Europe PMC</a> and <a href="https://openalex.org">OpenAlex</a>. Each paper keeps its own licence, shown above its text. SciFact, by the Allen Institute for AI, was used for testing only.</p>
+          </div>
+          <div>
+            <h3>AI models</h3>
+            <p>Finding sentences: <a href="https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2">ms-marco-MiniLM-L-6-v2</a> by cross-encoder, Apache-2.0, trained on MS MARCO, which Microsoft offers for non-commercial research. ONNX copy by Xenova.</p>
+            <p>Picking exact words: <a href="https://huggingface.co/deepset/tinyroberta-squad2">tinyroberta-squad2</a> by deepset, CC BY 4.0, trained on SQuAD 2.0. ONNX copy by onnx-community.</p>
+            <p>Written rules, not the AI, decide Same or Different.</p>
+            <h3>Software and fonts</h3>
+            <p>ONNX Runtime Web, Next.js and React, MIT. Hugging Face Tokenizers, Apache-2.0. Bricolage Grotesque and STIX Two Text, SIL Open Font License 1.1.</p>
+            <p>This project is not connected with or approved by any author, journal or database named here.</p>
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}

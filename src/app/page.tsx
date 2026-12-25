@@ -1,5 +1,6 @@
-import { Check } from '@/check/Check';
+import { Workbench } from '@/check/Workbench';
+import { About } from './About';
 
 export default function Page() {
-  return <Check />;
+  return <><Workbench /><About /></>;
 }

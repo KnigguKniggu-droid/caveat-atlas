@@ -33,7 +33,7 @@ type Block = { heading: string; type: Section['type']; kind: Section['kind']; pa
 type Attempt = { step: string; outcome: string; ms: number };
 type Meta = {
   doi: string | null; pmcid: string | null; pmid: string | null; title: string | null;
-  year: number | null; journal: string | null; license: string | null;
+  year: number | null; journal: string | null; license: string | null; authors: string | null;
   isManuscript: boolean | null; isRetracted: boolean | null; openAccessUrl: string | null;
 };
 type Fetched = { status: number; type: string; text: string };
@@ -393,6 +393,7 @@ async function lookUp(id: { doi: string } | { pmcid: string }, meta: Meta, signa
   meta.pmid ??= match.pmid ? String(match.pmid) : null;
   meta.title ??= match.title ? squash(entities(String(match.title).replace(/<[^>]+>/g, ''))) : null;
   meta.year ??= Number(match.pubYear) || null;
+  meta.authors ??= match.authorString?.replace(/\.$/, '') ?? null;
   meta.journal ??= match.journalInfo?.journal?.title ?? match.bookOrReportDetails?.publisher ?? null;
   meta.license ??= match.license ?? null;
   if (typeof match.abstractText !== 'string') return null;
@@ -414,7 +415,7 @@ async function convertId(doi: string, meta: Meta, signal: AbortSignal): Promise<
 
 async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal): Promise<Block[] | null> {
   const url = 'https://api.openalex.org/works/doi:' + encodeURIComponent(doi)
-    + '?select=doi,title,publication_year,is_retracted,abstract_inverted_index,open_access,primary_location';
+    + '?select=doi,title,publication_year,is_retracted,abstract_inverted_index,open_access,primary_location,authorships';
   const result = await get(url, 5_000, signal);
   if (result.status === 404) throw new Upstream('not_found');
   const work = json(result);
@@ -422,6 +423,7 @@ async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal): Promi
   meta.title ??= work.title ? squash(entities(String(work.title).replace(/<[^>]+>/g, ''))) : null;
   meta.year ??= Number(work.publication_year) || null;
   meta.journal ??= work.primary_location?.source?.display_name ?? null;
+  meta.authors ??= work.authorships?.map((a: any) => a.author?.display_name).filter(Boolean).slice(0, 12).join(', ') || null;
   meta.isRetracted ??= typeof work.is_retracted === 'boolean' ? work.is_retracted : null;
   const link = work.open_access?.oa_url;
   if (typeof link === 'string' && /^https?:\/\//.test(link)) meta.openAccessUrl = link;
@@ -456,7 +458,7 @@ export async function GET(request: Request): Promise<Response> {
   const attempts: Attempt[] = [];
   const doi = 'doi' in id ? id.doi : null;
   const meta: Meta = {
-    doi, pmcid: 'pmcid' in id ? id.pmcid : null, pmid: null, title: null, year: null, journal: null,
+    doi, pmcid: 'pmcid' in id ? id.pmcid : null, pmid: null, title: null, year: null, journal: null, authors: null,
     license: null, isManuscript: null, isRetracted: null, openAccessUrl: null,
   };
   let broken = false; // a source failed for a reason that may pass, so the answer must not be cached

@@ -7,8 +7,8 @@ function load() {
   if (loading) return loading;
   const total = MODELS.reduce((n, m) => n + m.bytes, 0); let done = 0;
   const onBytes = n => { done += n; for (const f of watchers) f({ step: 'models', done: Math.min(done, total), total }); };
-  loading = (async () => { const out = []; for (const m of MODELS) out.push(await Model.load(m, onBytes)); return out; })().then(([rank, qa, nli]) => ({
-    rank: pairs => rank.score(pairs), nli: pairs => nli.classify(pairs), qaAll: pairs => qa.answer(pairs),
+  loading = (async () => { const out = []; for (const m of MODELS) out.push(await Model.load(m, onBytes)); return out; })().then(([rank, qa]) => ({
+    rank: pairs => rank.score(pairs), qaAll: pairs => qa.answer(pairs),
     qa: async (question, context) => { const [a] = await qa.answer([[question, context]]); return { answer: a.text, noAnswer: 1 / (1 + Math.exp(a.score - a.none)) }; },
   }));
   loading.catch(() => { loading = null; });
@@ -26,7 +26,7 @@ async function handle(data) {
     const models = await load(); watchers.delete(progress);
     if (data.type === 'warm') {
       // The first run of each model compiles and allocates. Do it before the visitor asks.
-      await Promise.all([models.rank([['warm up', 'Warm up.']]), models.nli([['Warm up.', 'warm up']]), models.qaAll([['What?', 'Warm up.']])]);
+      await Promise.all([models.rank([['warm up', 'Warm up.']]), models.qaAll([['What?', 'Warm up.']])]);
       return self.postMessage({ id: data.id, type: 'result', result: null });
     }
     self.postMessage({ id: data.id, type: 'result', result: await check(data, models, progress) });

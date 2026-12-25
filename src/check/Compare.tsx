@@ -1,0 +1,68 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { comparePapers, type Line } from './papers';
+import first from './first-comparison.json';
+import { KEYS, LABELS, STATUS, type ConditionKey, type Row } from './types';
+
+const SAVED = first as unknown as { claim: string; saved: { date: string }; lines: Line[] };
+
+export function Compare({ claim }: { claim: string }) {
+  const [table, setTable] = useState<{ claim: string; lines: Line[]; saved?: string }>({ claim: SAVED.claim, lines: SAVED.lines, saved: SAVED.saved.date });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const run = async () => {
+    const mine = (abort.current = new AbortController()), text = claim.trim();
+    setBusy(true); setMessage('Searching Europe PMC and OpenAlex'); setTable({ claim: text, lines: [] });
+    try {
+      const t0 = performance.now();
+      const lines = await comparePapers(text, lines => { setTable({ claim: text, lines }); setMessage(`Read ${lines.filter(l => l.state === 'done' || l.state === 'failed').length} of ${lines.length} papers`); }, mine.signal);
+      const read = lines.filter(l => l.state === 'done');
+      setMessage(`Checked ${read.length} papers on this device in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
+    } catch (error) {
+      setMessage(mine.signal.aborted ? 'Stopped.' : (error as Error).message);
+    } finally { setBusy(false); }
+  };
+
+  const named = KEYS.filter(k => table.lines.some(l => l.rows?.some(r => r.key === k && r.claim)));
+  const words = (k: ConditionKey) => table.lines.flatMap(l => l.rows ?? []).find(r => r.key === k && r.claim)?.claim?.text;
+  const full = table.lines.filter(l => l.rows && named.length && named.every(k => l.rows!.find(r => r.key === k)?.status === 'same'));
+  const done = table.lines.length > 0 && table.lines.every(l => l.state === 'done' || l.state === 'failed');
+  return (
+    <section className="compare" id="compare" aria-labelledby="compare-title">
+      <h2 id="compare-title">Did anyone test the whole claim?</h2>
+      <p className="lead">One claim against five papers. A row with no red and no gaps is a study worth reading first.</p>
+      <div className="run">
+        {busy ? <button key="stop" type="button" className="go" onClick={() => abort.current?.abort()}>Stop</button> : <button key="run" type="button" className="go" onClick={() => void run()} disabled={claim.trim().length < 12}>Find papers for this claim</button>}
+        <p role="status">{message || (table.saved && `Saved output from our engine, run on ${table.saved}.`)} {!busy && 'The search sends your claim to Europe PMC and OpenAlex. The papers are read on your device.'}</p>
+      </div>
+      {table.lines.length > 0 && (
+        <table>
+          <caption>&ldquo;{table.claim}&rdquo;{done && named.length > 0 && <b> {full.length ? `${full.length} of ${table.lines.length} papers match every condition we can check.` : `None of these ${table.lines.length} papers matches every condition.`}</b>}</caption>
+          <thead><tr><th scope="col">Paper</th>{named.map(k => <th key={k} scope="col">{LABELS[k].name}<span>{words(k)}</span></th>)}</tr></thead>
+          <tbody>
+            {table.lines.map(line => (
+              <tr key={line.id}>
+                <th scope="row">
+                  {line.state === 'done' ? <a href={`#${new URLSearchParams({ claim: table.claim, paper: line.id })}`}>{line.title}</a> : line.title}
+                  <small>{[line.journal, line.year, line.coverage === 'abstract' && 'abstract only'].filter(Boolean).join(', ')}</small>
+                  {line.retracted && <strong>Retracted</strong>}
+                </th>
+                {line.state === 'done' ? named.map(k => <Cell key={k} name={LABELS[k].name} row={line.rows?.find(r => r.key === k)} />)
+                  : <td colSpan={Math.max(1, named.length)} data-status="waiting">{line.state === 'failed' ? line.error : line.state === 'reading' ? 'Reading' : 'Opening'}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function Cell({ row, name }: { row?: Row; name: string }) {
+  const status = row?.status ?? 'not-stated';
+  return <td data-status={status} data-name={name}><b>{STATUS[status]}</b>{row?.paper && <q>{row.paper.quote}</q>}</td>;
+}

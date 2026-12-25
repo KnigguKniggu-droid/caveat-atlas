@@ -1,21 +1,18 @@
-import { LABELS, type Paper, type Row } from './types';
+import type { Paper, Row } from './types';
 
-const list = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
-const lower = (s: string) => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+const NAMES: Record<Row['key'], string> = { population: 'who or what was studied', method: 'the method', setting: 'the setting', measure: 'what was measured', value: 'the number' };
 
-/** A note the reader can paste after the claim. Plain templates around exact quotes; no generated text. */
+/** A note to paste after the claim. A fixed template around exact words; no AI writes any of it. */
 export function caveat(rows: Row[], paper: Paper): string {
-  const cite = [paper.journal, paper.year].filter(Boolean).join(', ');
-  const where = [cite, paper.doi ? `https://doi.org/${paper.doi}` : paper.url].filter(Boolean).join(', ');
-  const differs = rows.filter(r => r.status === 'different' && r.claim && r.paper);
-  const missing = rows.filter(r => r.status === 'not-stated' && r.claim);
-  const parts: string[] = [];
-  for (const row of differs) {
-    const says = `\u201c${row.paper!.quote}\u201d`, claimed = lower(row.claim!.text);
-    parts.push(row.key === 'population' ? `The cited study describes ${says}, not ${claimed}.`
-      : row.key === 'measure' ? `What it reports is ${says}, not ${claimed}.`
-        : `For ${LABELS[row.key].name.toLowerCase()}, it states ${says}; the claim says ${claimed}.`);
-  }
-  if (missing.length) parts.push(`We did not find ${list(missing.map(r => `\u201c${r.claim!.text}\u201d`))} in the ${paper.coverage === 'abstract' ? 'abstract' : 'text we read'}.`);
-  return parts.length ? `Caveat: ${parts.join(' ')}${where ? ` (${where})` : ''}` : '';
+  const differs = rows.filter(r => r.status === 'different' && r.claim && r.paper), missing = rows.filter(r => r.status === 'not-stated' && r.claim);
+  if (!differs.length) return '';
+  const parts = differs.map(r => `On ${NAMES[r.key]}, the claim says \u201c${r.claim!.text}\u201d and the paper says \u201c${r.paper!.quote}\u201d.`);
+  if (missing.length) parts.push(`We could not confirm ${missing.map(r => `\u201c${r.claim!.text}\u201d`).join(' or ')} in the ${paper.coverage === 'abstract' ? 'abstract' : 'text we read'}.`);
+  return parts.join(' ');
+}
+
+/** The copied version also says where it comes from. */
+export function signed(text: string, paper: Paper) {
+  const where = [paper.journal, paper.year, paper.doi ? `https://doi.org/${paper.doi}` : paper.url].filter(Boolean).join(', ');
+  return `Caveat: ${text}${where ? ` (${where})` : ''} Checked with Caveat Atlas, an AI-assisted tool. Read the paper before you rely on this.`;
 }

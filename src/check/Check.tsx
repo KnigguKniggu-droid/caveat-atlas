@@ -1,124 +1,139 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Engine } from './engine';
-import { EXAMPLES, type Example } from './examples';
-import { caveat } from './caveat';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { engine } from './engine';
+import { example, EXAMPLES, FIRST, type Example, type ExampleLink } from './examples';
+import { caveat, signed } from './caveat';
 import { loadPaper } from './load';
+import { PaperSheet, Quoted } from './PaperSheet';
 import { isPasted } from './pasted';
-import { headline, verify } from './verify';
-import { LABELS, STATUS, type ConditionKey, type Paper, type Progress, type Result, type Row } from './types';
+import { headline, unrelated, verify } from './verify';
+import { KEYS, LABELS, STATUS, type ConditionKey, type Note, type Paper, type Progress, type Result, type Row } from './types';
 
 type Phase = 'idle' | 'paper' | 'models' | 'check' | 'done' | 'error';
-type Origin = 'saved' | 'live';
+type Origin = { kind: 'live' } | { kind: 'saved'; date: string };
+const MB = 110;
+const saved = (x: Example): Origin => ({ kind: 'saved', date: x.saved.date });
 
-const first = EXAMPLES[0];
-
-export function Check() {
-  const [claim, setClaim] = useState(first.claim);
-  const [source, setSource] = useState(first.paperId);
+export function Check({ onClaim }: { onClaim: (claim: string) => void }) {
+  const [claim, setClaim] = useState(FIRST.claim);
+  const [source, setSource] = useState(FIRST.paperId);
   const [editing, setEditing] = useState(false);
-  const [paper, setPaper] = useState<Paper | null>(first.paper);
-  const [result, setResult] = useState<Result | null>(first.result);
-  const [origin, setOrigin] = useState<Origin>('saved');
+  const [paper, setPaper] = useState<Paper | null>(FIRST.paper);
+  const [result, setResult] = useState<Result | null>(FIRST.result);
+  const [origin, setOrigin] = useState<Origin>(saved(FIRST));
   const [phase, setPhase] = useState<Phase>('done');
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [ready, setReady] = useState(false);
+  const [models, setModels] = useState<'waiting' | 'loading' | 'ready' | 'failed'>('waiting');
   const [message, setMessage] = useState('');
-  const [active, setActive] = useState<ConditionKey | null>(() => lead(first.result.rows));
-  const [took, setTook] = useState<{ paper: number; total: number } | null>(null);
-  const engine = useRef<Engine | null>(null);
+  const [active, setActive] = useState<ConditionKey | null>(() => lead(FIRST.result.rows));
+  const abort = useRef<AbortController | null>(null);
   const run = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
+  const go = useRef<HTMLButtonElement>(null);
 
-  // Load the models while the visitor reads the first result, so the first live run starts warm.
-  useEffect(() => {
-    const e = (engine.current = new Engine());
-    let on = true;
-    e.warm(p => on && setProgress(p)).then(() => on && setReady(true), () => on && setProgress(null));
-    return () => { on = false; e.stop(); };
+  const warm = useCallback(() => {
+    setModels('loading');
+    engine.warm(p => setProgress(p)).then(() => setModels('ready'), error => { if (error.name !== 'AbortError') setModels('failed'); });
   }, []);
+  // Load the models while the visitor reads the first result. Phones and data savers wait for a press.
+  useEffect(() => {
+    const net = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+    if (!matchMedia('(pointer: coarse)').matches && !net.connection?.saveData && (net.deviceMemory ?? 8) >= 4) warm();
+    return () => engine.stop();
+  }, [warm]);
+  useEffect(() => onClaim(claim), [claim, onClaim]);
 
   const busy = phase === 'paper' || phase === 'models' || phase === 'check';
+  const show = (x: Example, note = '') => {
+    setClaim(x.claim); setSource(x.paperId); setPaper(x.paper); setResult(x.result); setOrigin(saved(x));
+    setPhase('done'); setMessage(note); setEditing(false); setActive(lead(x.result.rows));
+  };
 
-  const start = useCallback(async (nextClaim = claim, nextSource = source) => {
+  const start = useCallback(async (nextClaim: string, nextSource: string) => {
     const text = nextClaim.trim(), id = nextSource.trim();
     if (text.length < 12) { setMessage('Write one full claim, at least 12 characters.'); setPhase('error'); setEditing(true); return; }
     if (!id) { setMessage('Add a DOI, a PMC number or the text of the paper.'); setPhase('error'); return; }
-    const mine = ++run.current, t0 = performance.now();
-    setEditing(false); setMessage(''); setResult(null); setActive(null); setTook(null); setPhase('paper');
+    const mine = ++run.current;
+    abort.current?.abort(); abort.current = new AbortController();
+    const known = EXAMPLES.find(x => x.paperId === id);
+    setClaim(text); setEditing(false); setMessage(''); setResult(null); setActive(null); setPhase('paper');
     try {
-      const found = await loadPaper(id);
+      const found = known ? (await example(known.slug)).paper : await loadPaper(id, AbortSignal.any([abort.current.signal, AbortSignal.timeout(25_000)]));
       if (mine !== run.current) return;
-      const paperMs = performance.now() - t0;
-      setPaper(found); setPhase(ready ? 'check' : 'models');
-      const raw = await engine.current!.check(text, found, p => {
-        if (mine !== run.current) return;
-        setProgress(p); if (p.step !== 'models') { setReady(true); setPhase('check'); }
-      });
+      setPaper(found); setPhase(engine.ready ? 'check' : 'models'); if (!engine.ready) setModels('loading');
+      const raw = await engine.check(text, found, p => { if (mine === run.current) { setProgress(p); setPhase(p.step === 'models' ? 'models' : 'check'); } });
       if (mine !== run.current) return;
       const checked = verify(raw, text, found);
-      setResult(checked); setOrigin('live'); setReady(true); setPhase('done'); setProgress(null);
-      setActive(lead(checked.rows)); setTook({ paper: paperMs, total: performance.now() - t0 });
+      setModels('ready'); setResult(checked); setOrigin({ kind: 'live' }); setPhase('done'); setProgress(null);
+      setActive(lead(checked.rows));
     } catch (error) {
       if (mine !== run.current || (error as Error).name === 'AbortError') return;
-      setMessage((error as Error).message || 'The check did not finish. Try again.'); setPhase('error');
+      const reason = (error as Error).name === 'TimeoutError' ? 'The paper service took too long.' : (error as Error).message || 'The check did not finish.';
+      if (known?.claim === text) { const x = await example(known.slug).catch(() => null); if (x && mine === run.current) return show(x, `The live run failed: ${reason} This is the saved result.`); }
+      setPaper(null); setMessage(reason); setPhase('error');
     }
-  }, [claim, source, ready]);
+  }, []);
 
   // A shared link carries the claim and the paper after '#', which browsers do not send to the server.
   useEffect(() => {
-    const shared = new URLSearchParams(location.hash.slice(1)), c = shared.get('claim'), p = shared.get('paper');
-    if (!c || !p) return;
-    setClaim(c.slice(0, 300)); setSource(p.slice(0, 200));
-    void start(c.slice(0, 300), p.slice(0, 200));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const read = () => {
+      const shared = new URLSearchParams(location.hash.slice(1)), c = shared.get('claim'), p = shared.get('paper');
+      if (!c || !p) return;
+      setSource(p.slice(0, 200)); scrollTo({ top: 0 }); void start(c.slice(0, 300), p.slice(0, 200));
+    };
+    read();
+    addEventListener('hashchange', read);
+    return () => removeEventListener('hashchange', read);
+  }, [start]);
 
-  const stop = () => { run.current++; engine.current?.stop(); setReady(false); setPhase('idle'); setProgress(null); };
-
-  const open = (example: Example) => {
-    run.current++;
-    setClaim(example.claim); setSource(example.paperId); setPaper(example.paper); setResult(example.result);
-    setOrigin('saved'); setPhase('done'); setMessage(''); setEditing(false); setTook(null); setActive(lead(example.result.rows));
+  const stop = () => {
+    const checking = phase === 'check' || phase === 'models';
+    run.current++; abort.current?.abort(); setPhase('idle'); setProgress(null); setMessage('');
+    if (checking) { engine.stop(); warm(); }
+    requestAnimationFrame(() => go.current?.focus());
   };
-
+  const open = async (slug: string) => {
+    const mine = ++run.current; abort.current?.abort();
+    try { const x = await example(slug); if (mine === run.current) show(x); } catch (error) { if (mine === run.current) { setMessage((error as Error).message); setPhase('error'); } }
+  };
+  const clear = () => { setResult(null); setMessage(''); if (!busy) setPhase('idle'); };
   const edit = () => { setEditing(true); requestAnimationFrame(() => { const f = field.current; f?.focus(); f?.setSelectionRange(f.value.length, f.value.length); }); };
-  const rows = result?.rows ?? [];
-  const note = result && paper ? caveat(rows, paper) : '';
-  const current = rows.find(r => r.key === active) ?? null;
+  // Browsers without field-sizing keep the box at one line, so grow it by hand.
+  useLayoutEffect(() => { const f = field.current; if (!f || CSS.supports('field-sizing', 'content')) return; f.style.height = 'auto'; f.style.height = `${f.scrollHeight}px`; }, [claim, editing, result]);
+
+  const rows = result?.rows ?? [], note = result && paper ? caveat(rows, paper) : '', current = rows.find(r => r.key === active) ?? null;
+  const link = () => `${location.origin}/#${new URLSearchParams({ claim, paper: source })}`;
 
   return (
     <main className="check" data-phase={phase}>
       <header className="bar">
         <span className="brand">Caveat Atlas</span>
-        <nav aria-label="Page">
-          <a href="#accuracy">Accuracy</a>
-          <a href="#limits">Limits</a>
-          <a href="#credits">What is new</a>
-        </nav>
+        <nav aria-label="Page"><a href="#compare">Compare papers</a><a href="#accuracy">Accuracy</a><a href="#limits">Limits</a><a href="#credits">Credits</a></nav>
       </header>
 
       <section className="claim" aria-label="Your claim">
         <h1>Does the study match the claim?</h1>
+        <p className="lede">A citation checker asks if the paper exists. This asks if it tested what you say.</p>
         {editing || !result ? (
-          <textarea ref={field} className="words" aria-label="Claim" value={claim} rows={1} maxLength={300} spellCheck={false}
-            data-size={size(claim)} disabled={busy}
-            onChange={e => { setClaim(e.target.value); setResult(null); if (phase === 'done') setPhase('idle'); }}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void start(); } }} />
+          <textarea ref={field} className="words" aria-label="Claim" value={claim} rows={1} maxLength={300} spellCheck={false} data-size={size(claim)} disabled={busy}
+            onChange={e => { setClaim(e.target.value); clear(); }}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void start(claim, source); } }} />
         ) : (
           <p className="words" data-size={size(claim)}><Marked claim={claim} rows={rows} active={active} onPick={setActive} /></p>
         )}
-        <form className="source" onSubmit={e => { e.preventDefault(); void start(); }}>
+        <form className="source" onSubmit={e => { e.preventDefault(); void start(claim, source); }}>
           <label htmlFor="paper">Paper</label>
-          <input id="paper" value={source} onChange={e => setSource(e.target.value)} disabled={busy} autoComplete="off" spellCheck={false}
-            placeholder="DOI, PMC number or pasted text" />
-          {busy ? <button type="button" className="go" onClick={stop}>Stop</button> : <button className="go">{origin === 'saved' && result ? 'Run it live' : 'Check conditions'}</button>}
+          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, PMC number or pasted text"
+            onChange={e => { setSource(e.target.value); setPaper(null); setActive(null); clear(); }}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void start(claim, source); } }} />
+          {busy ? <button key="stop" type="button" className="go" onClick={stop}>Stop</button> : <button key="run" ref={go} type="submit" className="go">{result && origin.kind === 'saved' ? 'Run it live' : 'Check conditions'}</button>}
           {!busy && !editing && result && <button type="button" className="quiet" onClick={edit}>Edit claim</button>}
         </form>
-        <p className="state" role="status">{status({ phase, progress, ready, message, origin, took, sentences: result?.sentences })}</p>
+        <p className="state" role="status">{status({ phase, progress, models, message, origin, source, result })}</p>
         <div className="examples" role="group" aria-label="Examples">
-          {EXAMPLES.map(x => <button key={x.name} type="button" aria-pressed={claim === x.claim} disabled={busy} onClick={() => open(x)}>{x.name}</button>)}
+          <span>Examples</span>
+          {EXAMPLES.map(x => <button key={x.slug} type="button" aria-pressed={claim === x.claim && source === x.paperId} disabled={busy} onClick={() => void open(x.slug)}>{x.name}</button>)}
         </div>
       </section>
 
@@ -126,53 +141,74 @@ export function Check() {
 
       <section className="ledger" aria-label="Study conditions">
         <div className="verdict">
-          <h2>{result && paper ? headline(rows, paper.coverage) : busy ? 'Reading the paper' : 'Five conditions, one sentence of proof each'}</h2>
-          {note && <Copy label="Copy the caveat" text={note} />}
-          {result && !isPasted(source) && <Copy label="Copy link" text={() => `${location.origin}/#${new URLSearchParams({ claim, paper: source })}`} />}
+          <h2>{result && paper ? headline(rows, paper.coverage) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
+          {note && paper && <p className="note">{note}</p>}
+          {note && paper && <Copy label="Copy the caveat" text={() => signed(note, paper)} />}
+          {result && !isPasted(source) && <Copy label="Copy link" text={link} title="The link contains your claim." />}
         </div>
-        <ol>
-          {(Object.keys(LABELS) as ConditionKey[]).map(key => {
-            const row = rows.find(r => r.key === key);
+        <ol style={{ '--cols': KEYS.map(k => { const r = rows.find(x => x.key === k); return r?.status === 'not-in-claim' ? 'minmax(118px, 0.5fr)' : 'minmax(0, 1.5fr)'; }).join(' ') } as React.CSSProperties}>
+          {KEYS.map(key => {
+            const row = rows.find(r => r.key === key), text = row?.paper && paper ? paper.sections.flatMap(s => s.sentences).find(s => s.id === row.paper!.sentenceId)?.text : null;
             return (
               <li key={key}>
-                <button type="button" className="cond" data-status={row?.status ?? 'waiting'} aria-pressed={active === key} disabled={!row} onClick={() => setActive(key)}>
+                <button type="button" className="cond" data-status={row?.status ?? 'waiting'} aria-pressed={active === key} disabled={!row || row.status === 'not-in-claim'} onClick={() => setActive(key)}>
                   <span className="name">{LABELS[key].name}</span>
                   <span className="tag">{row ? STATUS[row.status] : busy ? 'Checking' : LABELS[key].ask}</span>
                   {row?.claim && <span className="pair"><i>Claim</i> {row.claim.text}</span>}
                   {row?.paper && <span className="pair"><i>Paper</i> {row.paper.quote}</span>}
-                  {row && row.status !== 'same' && <span className="why">{row.why}</span>}
+                  {row && row.status !== 'same' && row.why && <span className="why">{row.why}</span>}
                 </button>
+                {active === key && row?.paper && text && <p className="inline-proof"><Quoted text={text} row={row} /></p>}
               </li>
             );
           })}
         </ol>
+        {result && <Notes notes={result.notes} wrong={unrelated(rows)} peer={EXAMPLES.find(x => x.paperId === source && x.claim === claim)?.peer} />}
       </section>
     </main>
   );
 }
 
-function Copy({ label, text }: { label: string; text: string | (() => string) }) {
+function Notes({ notes, wrong, peer }: { notes: Note[]; wrong: boolean; peer?: ExampleLink['peer'] }) {
+  if (!notes.length && !wrong && !peer) return null;
+  return (
+    <ul className="notes">
+      {wrong && <li><b>Check the paper.</b> None of the stated conditions matched, so this may not be the paper the claim cites.</li>}
+      {peer && <li><b>Other researchers:</b> {peer.text} <a href={`https://doi.org/${peer.doi}`} target="_blank" rel="noreferrer">{peer.by}</a></li>}
+      {notes.map(n => (
+        <li key={n.kind}>
+          {n.kind === 'cause' && <><b>Cause.</b> The claim says &ldquo;{n.words}&rdquo;. The paper describes itself as &ldquo;{n.quote}&rdquo;, which cannot show cause on its own.</>}
+          {n.kind === 'comparison' && <><b>Not checked:</b> the comparison &ldquo;{n.words}&rdquo;.</>}
+          {n.kind === 'review' && <><b>Review.</b> The paper says &ldquo;{n.quote}&rdquo;. It pools other studies, so conditions can vary between them.</>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Copy({ label, text, title }: { label: string; text: () => string; title?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   useEffect(() => { if (state === 'idle') return; const t = setTimeout(() => setState('idle'), 2200); return () => clearTimeout(t); }, [state]);
-  const copy = () => navigator.clipboard.writeText(typeof text === 'string' ? text : text()).then(() => setState('copied'), () => setState('failed'));
-  return <button type="button" className="copy" title={typeof text === 'string' ? text : undefined} onClick={copy}><span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy was blocked' : label}</span></button>;
+  return <button type="button" className="copy" title={title} onClick={() => navigator.clipboard.writeText(text()).then(() => setState('copied'), () => setState('failed'))}><span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy was blocked' : label}</span></button>;
 }
 
-function lead(rows: Row[]): ConditionKey | null {
-  return (rows.find(r => r.status === 'different') ?? rows.find(r => r.status === 'same') ?? rows[0])?.key ?? null;
-}
+const lead = (rows: Row[]): ConditionKey | null => (rows.find(r => r.status === 'different') ?? rows.find(r => r.status === 'same') ?? rows.find(r => r.claim))?.key ?? null;
+const size = (claim: string) => (claim.length > 170 ? 's' : claim.length > 90 ? 'm' : 'l');
 
-const size = (claim: string) => (claim.length > 190 ? 's' : claim.length > 110 ? 'm' : 'l');
-
-function status(s: { phase: Phase; progress: Progress | null; ready: boolean; message: string; origin: Origin; took: { paper: number; total: number } | null; sentences?: number }) {
-  const sec = (ms: number) => (ms / 1000).toFixed(1) + ' s';
+function status(s: { phase: Phase; progress: Progress | null; models: string; message: string; origin: Origin; source: string; result: Result | null }) {
+  const loading = s.progress?.step === 'models' ? `, ${Math.round((100 * s.progress.done) / Math.max(1, s.progress.total))}%` : '';
   if (s.phase === 'error') return s.message;
   if (s.phase === 'paper') return 'Fetching the open-access text';
-  if (s.phase === 'models') return s.progress ? `Loading the AI models, ${Math.round((100 * s.progress.done) / Math.max(1, s.progress.total))}%` : 'Loading the AI models';
-  if (s.phase === 'check') return s.progress?.step === 'compare' ? `Comparing conditions, ${s.progress.done} of ${s.progress.total}` : `Reading ${s.progress?.total ?? ''} sentences`;
-  if (s.phase === 'done' && s.origin === 'live' && s.took) return `Checked live on this device: ${s.sentences} sentences in ${sec(s.took.total)}. The claim never left your browser.`;
-  if (s.origin === 'saved' && s.phase === 'done') return s.ready ? 'Saved result. The AI models are ready, so you can run it live.' : 'Saved result. The AI models are loading in the background.';
-  return 'Press Enter to check. The claim stays in your browser.';
+  if (s.phase === 'models') return `Loading the AI models${loading}`;
+  if (s.phase === 'check') return s.progress?.step === 'compare' ? `Comparing conditions, ${s.progress.done} of ${s.progress.total}` : 'Reading the paper on this device';
+  if (s.result && s.message) return s.message;
+  if (s.result && s.origin.kind === 'live') return `Checked on this device: ${s.result.sentences} sentences in ${(s.result.ms.total / 1000).toFixed(1)} s. Your claim was not sent to our server.`;
+  if (s.result && s.origin.kind === 'saved') {
+    const base = `Saved output from our engine, run on ${s.origin.date}. `;
+    return base + (s.models === 'ready' ? 'The AI is ready: run it live on this device.' : s.models === 'failed' ? 'The AI models did not load here. Press Run it live to try again.' : s.models === 'loading' ? `Loading the AI models${loading}.` : `Running it live downloads ${MB} MB of AI models once.`);
+  }
+  if (isPasted(s.source)) return `Pasted text, ${s.source.trim().split(/\s+/).length.toLocaleString('en')} words. It stays in this browser.`;
+  return 'Press Enter to check. The claim stays in this browser.';
 }
 
 function Marked({ claim, rows, active, onPick }: { claim: string; rows: Row[]; active: ConditionKey | null; onPick: (k: ConditionKey) => void }) {
@@ -193,44 +229,4 @@ function Marked({ claim, rows, active, onPick }: { claim: string; rows: Row[]; a
       aria-label={`${part.claim!.text}: ${STATUS[part.status]}`} onClick={() => onPick(part.key)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(part.key); } }}>{part.claim!.text}</span>
   ));
-}
-
-function PaperSheet({ paper, rows, current, loading }: { paper: Paper | null; rows: Row[]; current: Row | null; loading: boolean }) {
-  const sheet = useRef<HTMLElement>(null);
-  const bySentence = useMemo(() => {
-    const map = new Map<string, Row[]>();
-    for (const row of rows) if (row.paper) map.set(row.paper.sentenceId, [...(map.get(row.paper.sentenceId) ?? []), row]);
-    return map;
-  }, [rows]);
-  const target = current?.paper?.sentenceId;
-
-  useEffect(() => {
-    const box = sheet.current, line = target ? box?.querySelector<HTMLElement>(`[data-id="${CSS.escape(target)}"]`) : null;
-    if (!box) return;
-    const top = line ? line.offsetTop - box.clientHeight * 0.36 : 0;
-    box.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }, [target, paper]);
-
-  if (loading || !paper) return <article className="paper" aria-busy={loading}><p className="blank">{loading ? 'Opening the paper' : 'The paper text appears here.'}</p></article>;
-  return (
-    <article className="paper" ref={sheet} tabIndex={0} aria-label={`Paper text: ${paper.title}`}>
-      <p className="meta">{[paper.journal, paper.year, paper.coverage === 'full-text' ? 'Full text' : paper.coverage === 'abstract' ? 'Abstract only' : 'Pasted text', paper.licence].filter(Boolean).join(' · ')}</p>
-      <h2>{paper.url ? <a href={paper.url} target="_blank" rel="noreferrer">{paper.title}</a> : paper.title}</h2>
-      {paper.sections.map((section, i) => (
-        <section key={i}>
-          {section.title && <h3>{section.title}</h3>}
-          <p>{section.sentences.map(s => {
-            const hits = bySentence.get(s.id);
-            return <span key={s.id} data-id={s.id} className={s.id === target ? 'proof' : hits ? 'cited' : undefined}>{hits ? <Quoted text={s.text} row={hits.find(h => h === current) ?? hits[0]} /> : s.text} </span>;
-          })}</p>
-        </section>
-      ))}
-    </article>
-  );
-}
-
-function Quoted({ text, row }: { text: string; row: Row }) {
-  const at = text.indexOf(row.paper!.quote);
-  if (at < 0) return text;
-  return <>{text.slice(0, at)}<mark data-status={row.status}>{row.paper!.quote}</mark>{text.slice(at + row.paper!.quote.length)}</>;
 }

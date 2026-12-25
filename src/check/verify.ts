@@ -1,25 +1,31 @@
 import type { Paper, Result, Row } from './types';
 
-/** Drops anything the source text does not contain word for word. The AI proposes; this decides what may be shown. */
+/** Drops anything the source text does not contain word for word. The engine proposes; this decides what may be shown. */
 export function verify(result: Result, claim: string, paper: Paper): Result {
   const text = new Map(paper.sections.flatMap(s => s.sentences.map(x => [x.id, x.text] as const)));
+  const exact = (id?: string, quote?: string) => !!id && !!quote && quote.trim().length > 1 && !!text.get(id)?.includes(quote);
+  const lost = paper.coverage === 'abstract' ? 'We read only the abstract. The full paper may state it.' : paper.truncated ? 'We did not find this. The text was cut because it is very long.' : 'We did not find this in the text we read. It may be in a table, a figure or a supplement.';
   const rows = result.rows.map((row): Row => {
     const inClaim = row.claim && claim.slice(row.claim.start, row.claim.end) === row.claim.text ? row.claim : null;
-    const quoted = row.paper && row.paper.quote && text.get(row.paper.sentenceId)?.includes(row.paper.quote) ? row.paper : null;
-    if (!inClaim) return { ...row, claim: null, paper: quoted, status: 'not-in-claim', why: 'Your claim does not state this condition.' };
-    if (!quoted) return { ...row, claim: inClaim, paper: null, status: 'not-stated', why: row.paper ? 'The suggested quote was not found word for word, so it was dropped.' : row.why };
+    if (!inClaim) return { ...row, claim: null, paper: null, status: 'not-in-claim', why: '' };
+    const quoted = exact(row.paper?.sentenceId, row.paper?.quote) ? row.paper : null;
+    if (row.status === 'not-stated') return { ...row, claim: inClaim, paper: quoted, why: quoted ? 'This is the closest sentence. Read it and decide.' : row.key === 'value' ? 'We did not find this number in the text we read.' : lost };
+    // Without its proof, a row may not say Same or Different.
+    if (!quoted) return { ...row, claim: inClaim, paper: null, status: 'not-stated', why: lost };
     return { ...row, claim: inClaim, paper: quoted };
   });
-  const stance = result.stance && text.has(result.stance.sentenceId) ? result.stance : null;
-  return { ...result, rows, stance };
+  return { ...result, rows, notes: (result.notes ?? []).filter(n => !n.sentenceId || exact(n.sentenceId, n.quote)) };
 }
 
+const count = (rows: Row[], status: Row['status']) => rows.filter(r => r.status === status).length;
+
+/** Always gives every count, so an unread condition cannot hide behind a good one. */
 export function headline(rows: Row[], coverage: Paper['coverage']) {
-  const count = (s: Row['status']) => rows.filter(r => r.status === s).length;
-  const different = count('different'), missing = count('not-stated'), same = count('same');
-  if (different) return `${different} condition${different > 1 ? 's differ' : ' differs'} from the paper`;
-  if (missing && !same) return 'Could not verify the conditions';
-  if (missing) return `${same} match, ${missing} could not be verified${coverage === 'abstract' ? ' from the abstract' : ''}`;
-  if (same) return 'Every condition we could read matches';
-  return 'Your claim states no conditions to check';
+  const different = count(rows, 'different'), same = count(rows, 'same'), missing = count(rows, 'not-stated'), named = different + same + missing;
+  if (!named) return 'Your claim names no condition we can check';
+  const parts = [different && `${different} ${different > 1 ? 'differ' : 'differs'}`, same && `${same} same`, missing && `${missing} not confirmed`].filter(Boolean).join(', ');
+  return `${parts}${coverage === 'abstract' ? ' (abstract only)' : ''}`;
 }
+
+/** Nothing matched: the usual cause is the wrong paper. */
+export const unrelated = (rows: Row[]) => count(rows, 'same') === 0 && count(rows, 'different') + count(rows, 'not-stated') >= 3;
