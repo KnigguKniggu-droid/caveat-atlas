@@ -85,8 +85,13 @@ export function illness(claim, own) {
 const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'], GRADE = new RegExp(`\\b(?:(${NTH.join('|')})|(\\d{1,2})(?:st|nd|rd|th))[- ]grade(?:rs?)?\\b`, 'i');
 /** School grades named in a text, as numbers. */
 const grades = text => [...new Set([...text.matchAll(new RegExp(GRADE.source, 'gi'))].map(m => (m[1] ? NTH.indexOf(m[1].toLowerCase()) + 1 : +m[2])))];
+// "Children's Cancer Research Fund" pays for a study and "Women's Health Initiative" runs one. They are not the people in it.
+const BODY = /(?:\b[A-Z][\w-]*(?:['’]s?)?\s+(?:(?:of|for|the|and|on)\s+)*)+(?:Fund|Foundation|Hospitals?|Institutes?|University|Cent(?:er|re)|Society|Association|Initiative|Council|College|Department|Ministry|Journal|Organi[sz]ation|Agency|Alliance|Trust|Charity|Clinic)\b/g;
+/** The claim with the names of organisations blanked out. Every other word keeps its place. */
+export const unnamed = claim => claim.replace(BODY, name => ' '.repeat(name.length));
 /** Compares one describing word at a time. One clear mismatch is enough. */
-export function people(claim, own) {
+export function people(full, own) {
+  const claim = unnamed(full);
   const found = [], animal = ANIMAL.test(claim) && !PART.test(claim.replace(/\b(?:fe)?males?\b/gi, '')), group = participants(own, animal);
   const check = (list, map, fit, apart) => {
     for (const { key, rx } of list) {
@@ -184,7 +189,15 @@ const TESTED = /\b(?:end[- ]?points?|measur\w+|assess\w+|test(?:s|ed)?|record\w*
 // One of these is a part of the other, so a paper on one is no proof that the other was not tested.
 const PART_OF = { 'F1 score': 'accuracy', AUC: 'accuracy', sensitivity: 'accuracy', memory: 'thinking', attention: 'thinking', intelligence: 'thinking', 'reaction time': 'thinking', 'test scores': 'grades', fat: 'weight' };
 const kin = (a, b) => PART_OF[a] === b || PART_OF[b] === a;
-export function outcome(parsed, own, all) {
+// "We found no test of that" needs a claim in which the word is what the verb acts on: "shrinks tumours", "helps children remember".
+// In "obstructive sleep apnea", "ill informed" or "a person who died" the word only describes something else.
+const LINK = /\b(?:of|in|from|by|who|whom|whose|that|which|where|for|as|during|after|before|against|between|through|because|and|or|but|while)\b|[,;:()]/i;
+const TAIL = /^(?:['’]s?)?(?:$|[.,;:!?)]|\s+(?:(?:rates?|scores?|levels?|marks?|grades?|results?|risks?|performance|skills?|abilit(?:y|ies)|quality|tests?|exams?|symptoms?)\b|(?:more|less|better|worse|longer|shorter|faster|slower|earlier|later|sooner|well|badly|often|easily|too|than|as|and|or|but|in|on|at|by|with|without|for|from|of|to|after|before|during|when|while|if|over|within|among|compared|a|an|the|it|them|themselves|itself|much|many|every|each|per|all|most|some|one|two|three|four|five|six|seven|eight|nine|ten|twelve|\d[\d.,]*%?)\b))/i;
+export function direct(parsed, found, claim) {
+  const odds = parsed.verb ? null : /\blikely to \w+/i.exec(claim), verb = parsed.verb ?? (odds && span(claim, odds)); // "40% less likely to develop dementia"
+  return !!verb && found.end > verb.start && (found.start <= verb.end || !LINK.test(claim.slice(verb.end, found.start))) && TAIL.test(claim.slice(found.end));
+}
+export function outcome(parsed, own, all, claim) {
   const first = parsed.outcomes[0]; if (!first) return null;
   // "Body-weight change" is a test of weight, so a hyphen in front of the word does not hide it.
   const rx = new RegExp(first.rx.source.replace('(?<![\\w-])', '(?<!\\w)'), first.rx.flags), lines = own.filter(s => rx.test(s.text) && TESTED.test(s.text) && s.type !== 'conclusion');
@@ -192,7 +205,7 @@ export function outcome(parsed, own, all) {
   if (lines.some(s => s.type === 'abstract') || lines.length >= 2) return { claim: first.claim, status: 'same', lines: wide.length ? wide : lines, rx: first.rx };
   const main = about(outcomes.filter(o => o.key !== first.key), own.filter(s => s.type === 'abstract' || s.type === 'results' || s.type === 'methods'))[0];
   const never = own.filter(s => rx.test(s.text) && TESTED.test(s.text)).length === 0;
-  if (never && main?.s.length >= 4 && !kin(first.key, main.o.key)) return { claim: first.claim, status: 'different', lines: main.s, label: main.o.key, rx: main.o.rx, strong: !all.some(s => first.rx.test(s.text)) };
+  if (never && main?.s.length >= 4 && !kin(first.key, main.o.key) && (!claim || direct(parsed, first.claim, claim))) return { claim: first.claim, status: 'different', lines: main.s, label: main.o.key, rx: main.o.rx, strong: !all.some(s => first.rx.test(s.text)) };
   return { claim: first.claim, status: 'not-stated', lines };
 }
 

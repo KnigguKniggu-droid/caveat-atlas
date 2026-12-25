@@ -1,4 +1,4 @@
-import { DAILY, REJECTED, SEALED, TEST, WIKIPEDIA } from './numbers';
+import { DAILY, REJECTED, SEALED, STRICTER, TEST, WIKIPEDIA } from './numbers';
 
 const of = (a: number, b: number) => (b ? `${a} of ${b}` : 'never said');
 
@@ -24,7 +24,7 @@ export function About() {
         </div>
         <div className="columns">
           <div>
-            <p>We froze the engine, then tested it blind twice, on {SEALED.claims} new claims about {SEALED.papers} open-access papers. Each set ran once on this engine. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
+            <p>We tested it blind three times, on {SEALED.claims} new claims about {SEALED.papers} open-access papers. Each time we froze the engine first and ran the new set once. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
             <p>Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 of 8 times for Different, and 70 of 82 and then 83 of 90 times for Same. The new sets have more changed details in each claim, so they are harder.</p>
             <p><b>We also tried new rules, and left them out.</b> On our own practice claims they found {of(...REJECTED.practice)} real differences. In the second blind test they found only {of(...REJECTED.sealed)}, and the old rules found {of(...REJECTED.old)}. They had learned our practice claims, so the old rules stay.</p>
             <h3>Two mistakes it still makes</h3>
@@ -33,7 +33,7 @@ export function About() {
           </div>
           <div>
             <table>
-              <caption>Both blind tests by condition</caption>
+              <caption>All three blind tests by condition</caption>
               <thead><tr><th scope="col">Condition</th><th scope="col">Different, right</th><th scope="col">Same, right</th><th scope="col">Real differences found</th></tr></thead>
               <tbody>{TEST.map(([name, a, b, c, d, e, f]) => <tr key={name}><th scope="row">{name}</th><td>{of(a, b)}</td><td>{of(c, d)}</td><td>{of(e, f)}</td></tr>)}</tbody>
             </table>
@@ -43,7 +43,7 @@ export function About() {
               <tbody>{DAILY.rows.map(([name, right, all]) => <tr key={name}><th scope="row">{name}</th><td>{right} of {all}</td></tr>)}</tbody>
             </table>
             <p>A <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">GitHub job</a> is scheduled every day, with papers that nobody picks. Each paper&rsquo;s own finding is the answer key, so these claims are easier than real ones.</p>
-            <p><b>Real sentences are harder.</b> We checked {WIKIPEDIA.sentences} sentences from {WIKIPEDIA.articles} Wikipedia articles against the paper each one cites. The app said Different {WIKIPEDIA.different} times, and two AI readers judged all {WIKIPEDIA.different} wrong. For example, it read &ldquo;ill informed&rdquo; as an illness. One reader also judged {WIKIPEDIA.sameRead} of its Same marks: {WIKIPEDIA.sameRight} fit the paper. Always read the quote.</p>
+            <p><b>Real sentences are harder.</b> We checked {WIKIPEDIA.sentences} sentences from {WIKIPEDIA.articles} Wikipedia articles against the paper each one cites. The app said Different {WIKIPEDIA.different} times, and two AI readers judged all {WIKIPEDIA.different} wrong. For example, it read &ldquo;ill informed&rdquo; as an illness. One reader also judged {WIKIPEDIA.sameRead} of its Same marks: {WIKIPEDIA.sameRight} fit the paper. Most false alarms came from one rule, so we made it stricter. On {WIKIPEDIA.others} other Wikipedia sentences, the Different marks then fell from {WIKIPEDIA.before} to {WIKIPEDIA.after}. In our third blind test, Different was right {of(...STRICTER.after)} times with the stricter rule and {of(...STRICTER.before)} times without it. Always read the quote.</p>
           </div>
         </div>
         <h3 className="wide">Models we tested</h3>

@@ -4,9 +4,10 @@ import { annotate, quoteOf, terms } from './conditions/text.mjs';
 import * as L from './conditions/lexicon.mjs';
 import { acidity, count, country, crowd, figure, kind, measured, trim, unseen, when } from './fields.mjs';
 import { findClosest } from './closest.mjs';
+import { readClaim } from './claim-reader.mjs';
 import CLOSEST from './closest.weights.json' with { type: 'json' };
 import { route, schedule } from './dosing.mjs';
-import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll, changed, measuredAs, illness } from './reader.mjs';
+import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll, changed, measuredAs, illness, unnamed } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const YOU = /\b(?:(?:cells|neurons|bacteria) in your \w+|[Yy]our (?:eyes|brain|heart|body|gut|skin|bones|muscles|lungs|teeth|liver|joints|blood|life|risk|memory|grades)|[Yy]ou)\b/;
@@ -36,7 +37,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const t0 = performance.now(), { text, at, all, own } = ownText(sections), total = 6; let done = 0;
   const step = () => onProgress({ step: 'compare', done: ++done, total });
   onProgress({ step: 'rank', done: 0, total: at.length });
-  const human = SOMEONE.test(claim.replace(YOU, ' ')) ? null : YOU.exec(claim), asked = human ? claim.replace(YOU, 'people') : claim;
+  const human = SOMEONE.test(claim.replace(YOU, ' ')) ? null : YOU.exec(claim), asked = unnamed(human ? claim.replace(YOU, 'people') : claim);
   const base = await checkConditions({ claim: asked, paper: text });
   // The ranker never changes a status here, only the sentence to show. So it runs when a shown row needs that sentence, always with the same full list: 8-bit scores move when a batch changes.
   let ranks; const pick = async of => { ranks ??= checkConditions({ claim: asked, paper: text, models }).then(r => Object.fromEntries(r.rows.map(x => [x.condition, x]))); const spot = located(at, ...of(await ranks)); return spot ? [spot.s] : []; };
@@ -124,7 +125,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   step();
 
   // Measure
-  let what = outcome(read, own, all);
+  let what = outcome(read, own, all, claim);
   const exact = kind(claim, 'measure', own, all); if (exact) what = exact;
   what ??= measured(claim, own);
   const put = (!what || what.status === 'not-stated') && changed(claim), sure = put && measuredAs(put, own); if (sure) what = sure;
@@ -153,8 +154,10 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   if (ill) { population.status = 'not-stated'; population.claim = { start: ill.start, end: ill.end, text: ill.text }; population.paper = null; population.why = `We did not find “${ill.words}” in the study's own text.`; for (const r of rows) if (r !== population && r.claim && overlap(r.claim, population.claim)) { r.claim = null; r.paper = null; r.status = 'not-stated'; r.why = ''; } }
   // One claim word belongs to one condition.
   const taken = []; for (const r of rows) { if (!r.claim) continue; if (taken.some(t => t.start < r.claim.end && t.end > r.claim.start)) { r.claim = null; r.paper = null; r.status = 'not-stated'; r.why = ''; } else taken.push(r.claim); }
+  // A condition that the word lists did not read: the question model names the claim's own words. The row stays "not confirmed".
+  const more = await readClaim(claim, rows, models?.qaAll); for (const r of rows) if (!r.claim && more[r.key]) { r.claim = more[r.key]; r.asked = true; }
   // For an open row, a small trained model picks the study's own sentence that a reader should look at. It never sets a status.
-  for (const r of rows) if (r.claim && r.status === 'not-stated') { const c = await findClosest({ key: r.key, words: r.claim.text, claim, own }, models?.rank, CLOSEST), s = c && own.find(x => x.id === c.sentenceId); if (s) r.paper = cite(s); }
+  for (const r of rows) if (r.claim && r.status === 'not-stated') { const c = await findClosest({ key: r.key, words: r.claim.text, claim, own }, models?.rank, r.asked ? { ...CLOSEST, pool: 8 } : CLOSEST), s = c && own.find(x => x.id === c.sentenceId); if (s) r.paper = cite(s); }
   return { rows, notes: notes(claim, own, all), stance: null, sentences: at.length, ms: { rank: ranked - t0, compare: performance.now() - ranked, total: performance.now() - t0 } };
 }
 /** Parts of the United Kingdom. The word list holds them as one country. */

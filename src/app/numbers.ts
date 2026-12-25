@@ -1,18 +1,21 @@
 // Every test number the page shows. The page only lays them out, so a new design cannot change a number and a new test needs no new design.
 
-/** Two sealed tests of 42 claims on 14 open-access papers each, with no paper in both. Each ran once on the engine rules at tag engine-freeze. First 12 of 13, 66 of 80, 12 of 47; then 8 of 9, 60 of 70, 8 of 39. */
-export const SEALED = { claims: 84, papers: 28, tag: 'engine-freeze', different: [20, 22], same: [126, 150], found: [20, 86] } as const;
+/** Three sealed tests on open-access papers, with no paper in two of them: 42 claims on 14 papers, 42 on 14 and 45 on 15. Each set was blind when it ran, once, on the version of that time. Different right 12 of 13, 8 of 9, 10 of 12. Same right 66 of 80, 60 of 70, 67 of 76. Found 12 of 47, 8 of 39, 10 of 45. */
+export const SEALED = { claims: 129, papers: 43, tag: 'engine-freeze-3', different: [30, 34], same: [193, 226], found: [30, 131] } as const;
+
+/** The third sealed test, run once on the version before and once on the version after we made one rule stricter. Both found 10 of 45. */
+export const STRICTER = { before: [10, 17], after: [10, 12] } as const;
 
 /** New rules that we wrote between the two tests: real differences found on our own practice claims, then in the second sealed test. The old rules found 8 of the same 39, so the new ones are not in the app. */
 export const REJECTED = { practice: [75, 108], sealed: [7, 39], old: [8, 39] } as const;
 
-/** Both tests by condition: right and said for Different, right and said for Same, real differences found and present. */
+/** All three tests by condition: right and said for Different, right and said for Same, real differences found and present. */
 export const TEST: [string, number, number, number, number, number, number][] = [
-  ['Who or what', 10, 10, 41, 45, 10, 23],
-  ['Method', 1, 2, 22, 29, 1, 18],
-  ['Setting', 6, 7, 26, 34, 6, 15],
-  ['Measure', 3, 3, 26, 31, 3, 13],
-  ['Value', 0, 0, 11, 11, 0, 17],
+  ['Who or what', 13, 13, 64, 70, 13, 32],
+  ['Method', 1, 3, 36, 44, 1, 27],
+  ['Setting', 13, 15, 46, 58, 13, 24],
+  ['Measure', 3, 3, 33, 39, 3, 22],
+  ['Value', 0, 0, 14, 15, 0, 26],
 ];
 
 /** The daily GitHub job, .github/workflows/upkeep.yml, on 60 random papers. */
@@ -29,4 +32,4 @@ export const DAILY = {
 };
 
 /** Real sentences from Wikipedia with the one paper each cites. Two AI readers judged every red mark. */
-export const WIKIPEDIA = { sentences: 60, articles: 54, different: 3, differentRight: 0, sameRead: 40, sameRight: 35 } as const;
+export const WIKIPEDIA = { sentences: 60, articles: 54, different: 3, differentRight: 0, sameRead: 40, sameRight: 35, others: 131, before: 8, after: 2 } as const; // others: sentences that we did not use to write the stricter rule

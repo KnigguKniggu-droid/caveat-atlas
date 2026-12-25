@@ -33,7 +33,8 @@ export type Paper = {
 export type ClaimSpan = { text: string; start: number; end: number };
 /** `quote` is always an exact substring of the sentence with id `sentenceId`. */
 export type PaperSpan = { quote: string; sentenceId: string; section: string };
-export type Row = { key: ConditionKey; claim: ClaimSpan | null; paper: PaperSpan | null; status: Status; why: string };
+/** `asked`: only the question model read the claim's words, so the row is always open. */
+export type Row = { key: ConditionKey; claim: ClaimSpan | null; paper: PaperSpan | null; status: Status; why: string; asked?: boolean };
 /** Things worth knowing that are not one of the five conditions. */
 export type Note = { kind: 'none' | 'direction' | 'unsure' | 'cause' | 'comparison' | 'review'; words: string; quote?: string; sentenceId?: string };
 export type Result = { rows: Row[]; notes: Note[]; sentences: number; ms: { rank: number; compare: number; total: number } };

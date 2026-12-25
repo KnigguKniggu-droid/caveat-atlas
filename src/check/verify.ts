@@ -32,5 +32,5 @@ export function headline(rows: Row[], coverage: Paper['coverage'], unread = 0) {
   return `${parts}${coverage === 'abstract' ? ' (abstract only)' : ''}`;
 }
 
-/** Nothing matched: the usual cause is the wrong paper. */
-export const unrelated = (rows: Row[]) => count(rows, 'same') === 0 && count(rows, 'different') + count(rows, 'not-stated') >= 3;
+/** Nothing matched: the usual cause is the wrong paper. A row that only the question model read is always open, so it is no sign of that. */
+export const unrelated = (rows: Row[]) => count(rows, 'same') === 0 && count(rows, 'different') + count(rows.filter(r => !r.asked), 'not-stated') >= 3;
