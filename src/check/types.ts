@@ -24,6 +24,8 @@ export type Paper = {
   /** null means no database could tell. */
   retracted?: boolean | null;
   truncated?: boolean;
+  /** What the reader must know about the copy that was read, and where the whole paper is open. */
+  note?: { text: string; url: string };
   sections: Section[];
 };
 

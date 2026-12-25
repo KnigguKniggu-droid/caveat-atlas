@@ -1,18 +1,25 @@
 // GET /api/paper?id=<DOI | doi.org link | PMCID | PMC link>
 //
 // Returns the readable sentences of one paper, or says exactly how much of it could be read.
-// Order: PubMed Central open data on AWS -> NCBI BioC -> Europe PMC abstract -> OpenAlex abstract.
+// Order: PubMed Central open data on AWS -> NCBI BioC -> Copernicus XML -> arXiv HTML, if its licence is open -> Europe PMC abstract -> OpenAlex abstract.
 // No key, no package, no storage. Every outbound request goes to a host in HOSTS.
+
+import { arxivId, formula, readArxiv } from './arxiv';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 
+// Open-access journals of Copernicus (earth, climate, wind energy, sensors). Each has its own fixed host.
+const COPERNICUS = new Set(('acp adgeo amt angeo ap ars ascmo asr bg cp dwes egqsj ejm esd essd esurf fr gc gchron gh gi gmd hess hgss jbji jsss mr ms nhess npg os '
+  + 'piahs sd se soil tc wcd we wes').split(' '));
 const HOSTS = new Set([
+  ...[...COPERNICUS].map((journal) => journal + '.copernicus.org'),
   'pmc-oa-opendata.s3.amazonaws.com',
   'www.ncbi.nlm.nih.gov',
   'pmc.ncbi.nlm.nih.gov',
   'www.ebi.ac.uk',
   'api.openalex.org',
+  'arxiv.org',
 ]);
 const TOTAL_MS = 20_000;
 const MAX_BYTES = 12_000_000;
@@ -36,6 +43,7 @@ type Meta = {
   year: number | null; journal: string | null; license: string | null; authors: string | null;
   isManuscript: boolean | null; isRetracted: boolean | null; openAccessUrl: string | null;
 };
+type Arxiv = { id: string; url: string; licence: string | null; read: boolean; note: string };
 type Fetched = { status: number; type: string; text: string };
 
 // ---------- input ----------
@@ -423,9 +431,9 @@ async function convertId(doi: string, meta: Meta, signal: AbortSignal): Promise<
   meta.pmcid = record.pmcid;
 }
 
-async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal): Promise<Block[] | null> {
+async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal, also: { arxiv: string | null }): Promise<Block[] | null> {
   const url = 'https://api.openalex.org/works/doi:' + encodeURIComponent(doi)
-    + '?select=doi,title,publication_year,is_retracted,abstract_inverted_index,open_access,primary_location,authorships';
+    + '?select=doi,title,publication_year,is_retracted,abstract_inverted_index,open_access,primary_location,locations,authorships';
   const result = await get(url, 5_000, signal);
   if (result.status === 404) throw new Upstream('not_found');
   const work = json(result);
@@ -437,6 +445,8 @@ async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal): Promi
   meta.isRetracted ??= typeof work.is_retracted === 'boolean' ? work.is_retracted : null;
   const link = work.open_access?.oa_url;
   if (typeof link === 'string' && /^https?:\/\//.test(link)) meta.openAccessUrl = link;
+  // Only a copy that OpenAlex lists under this same work counts. A similar title is not enough.
+  if (Array.isArray(work.locations)) for (const place of work.locations) also.arxiv ??= arxivId(place?.landing_page_url);
   const index = work.abstract_inverted_index;
   if (!index || typeof index !== 'object') return null;
   const words: string[] = [];
@@ -445,6 +455,66 @@ async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal): Promi
   }
   const text = squash(words.filter(Boolean).join(' '));
   return text ? [{ heading: 'Abstract', type: 'abstract', kind: 'prose', paragraphs: [text] }] : null;
+}
+
+/** The DOI alone gives the address of the XML: 10.5194/gmd-10-4477-2017. */
+async function fromCopernicus(doi: string, meta: Meta, signal: AbortSignal) {
+  const [, journal, volume, page, year] = /^10\.5194\/([a-z]+)-(\d{1,4})-(\d{1,6})-(\d{4})$/.exec(doi) ?? [];
+  if (!COPERNICUS.has(journal)) throw new Upstream('not_found');
+  const url = 'https://' + journal + '.copernicus.org/articles/' + volume + '/' + page + '/' + year + '/' + [journal, volume, page, year].join('-') + '.xml';
+  const file = await get(url, 11_000, signal);
+  if (file.status === 404) throw new Upstream('not_found');
+  if (file.status !== 200) throw new Upstream('http_' + file.status);
+  const licence = /<license\b[\s\S]{0,2000}?creativecommons\.org\/licenses\/(by(?:-(?:nc|sa|nd)){0,2})\/(\d\.\d)/i.exec(file.text.slice(0, 200_000));
+  if (!licence || !/<article[\s>]/.test(file.text)) throw new Upstream('no_body_text');
+  // A short formula becomes readable text (10\u2075, not 105). A formula on its own line ends the paragraph, so no sentence runs across it.
+  const text = file.text.replace(/<inline-formula\b[^>]*>[\s\S]*?<\/inline-formula>/g, (whole) => formula(whole).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') || whole);
+  let paper;
+  try { paper = fromJats(text.replace(/<disp-formula\b[^>]*>[\s\S]*?<\/disp-formula>/g, '</p><p>')); } catch { paper = fromJats(text); }
+  if (paper.doi !== doi) throw new Upstream('different_paper');
+  if (!paper.hasBody) throw new Upstream('no_body_text');
+  const start = paper.blocks.findIndex((block) => block.type !== 'abstract');
+  // "Summary and conclusions" at the end is not the abstract.
+  paper.blocks.forEach((block, i) => { if (i > start && block.type === 'abstract') block.type = 'conclusion'; });
+  meta.title ??= paper.title;
+  meta.license = 'CC ' + licence[1].toUpperCase() + ' ' + licence[2];
+  return { blocks: paper.blocks, full: true, name: 'Copernicus Publications', url };
+}
+
+// arxiv.org/robots.txt allows /html and asks for 15 seconds between requests. One paper is one request.
+const ARXIV_GAP_MS = 15_000;
+const ARXIV_WAIT_MS = 8_000;
+const ARXIV_REST_MS = 600_000;
+const arxivGate = { next: 0 };
+
+async function fromArxiv(id: string, meta: Meta, own: boolean, signal: AbortSignal) {
+  const now = Date.now(), turn = Math.max(now, arxivGate.next);
+  if (turn - now > ARXIV_WAIT_MS) throw new Upstream('arxiv_busy');
+  arxivGate.next = turn + ARXIV_GAP_MS;
+  if (turn > now) await new Promise((done) => setTimeout(done, turn - now));
+  const url = 'https://arxiv.org/html/' + id;
+  const result = await get(url, 11_000, signal);
+  if (result.status === 404) throw new Upstream('not_found');
+  if (result.status !== 200) { // refused or overloaded: leave arXiv alone for ten minutes
+    arxivGate.next = Date.now() + ARXIV_REST_MS;
+    throw new Upstream('http_' + result.status);
+  }
+  let page;
+  try { page = /^text\/html\b/i.test(result.type) ? readArxiv(result.text, id) : null; } catch { throw new Upstream('no_body_text'); }
+  if (!page) throw new Upstream('different_paper');
+  if (!own && page.title && meta.title && !alike(page.title, meta.title)) throw new Upstream('different_paper');
+  meta.title ??= page.title;
+  meta.year ??= page.year;
+  const long = page.body.reduce((sum, block) => sum + block.paragraphs.join(' ').length, 0) > 1_500;
+  if (page.open && long) meta.license = page.licence; // the licence of the text that is shown
+  return { url, version: page.version, licence: page.licence, open: page.open, abstract: page.abstract, blocks: page.open && long ? [...page.abstract, ...page.body] : null };
+}
+
+/** Titles change a little between arXiv and a journal. Two papers that share few words are not the same paper. */
+function alike(a: string, b: string): boolean {
+  const words = (text: string) => new Set(text.toLowerCase().normalize('NFKD').match(/\p{L}{3,}/gu) ?? []);
+  const [small, large] = [words(a), words(b)].sort((x, y) => x.size - y.size);
+  return !small.size || [...small].filter((word) => large.has(word)).length / small.size >= 0.6;
 }
 
 // ---------- handler ----------
@@ -471,6 +541,7 @@ export async function GET(request: Request): Promise<Response> {
     doi, pmcid: 'pmcid' in id ? id.pmcid : null, pmid: null, title: null, year: null, journal: null, authors: null,
     license: null, isManuscript: null, isRetracted: null, openAccessUrl: null,
   };
+  let later = false; // only a source that may lead to full text failed, so the answer is kept for ten minutes
   let broken = false; // a source failed for a reason that may pass, so the answer must not be cached
   async function step<T>(name: string, work: () => Promise<T>): Promise<T | undefined> {
     const began = Date.now();
@@ -486,6 +557,7 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
+  const also: { arxiv: string | null } = { arxiv: arxivId(doi) };
   const europe = step('europe_pmc_record', () => lookUp(id, meta, overall));
   let abstract: Block[] | null | undefined;
   let abstractSource = { name: 'Europe PMC abstract', url: 'https://europepmc.org/' };
@@ -512,20 +584,52 @@ export async function GET(request: Request): Promise<Response> {
 
   if (!text && !abstract && meta.doi) {
     const wanted = meta.doi;
-    abstract = await step('openalex', () => fromOpenAlex(wanted, meta, overall));
+    abstract = await step('openalex', () => fromOpenAlex(wanted, meta, overall, also));
     if (abstract) abstractSource = { name: 'OpenAlex abstract', url: 'https://openalex.org/' };
   } else if (!text && meta.doi) {
     const wanted = meta.doi; // still useful for an open-access link and the retraction flag
     const wasBroken = broken;
-    await step('openalex', () => fromOpenAlex(wanted, meta, overall));
+    await step('openalex', () => fromOpenAlex(wanted, meta, overall, also));
+    later = !MISSES.has(attempts[attempts.length - 1].outcome) && attempts[attempts.length - 1].outcome !== 'ok';
     broken = wasBroken;
+  }
+
+  let arxiv: Arxiv | undefined;
+  const printed = meta.doi;
+  if (!text && printed?.startsWith('10.5194/')) {
+    const wasBroken = broken;
+    text = await step('copernicus_xml', () => fromCopernicus(printed, meta, overall));
+    broken = wasBroken && !text;
+    later ||= !text && !MISSES.has(attempts[attempts.length - 1].outcome);
+  }
+  const preprint = also.arxiv;
+  if (!text && preprint) {
+    const wasBroken = broken, own = arxivId(meta.doi) === preprint;
+    const page = await step('arxiv_html', () => fromArxiv(preprint, meta, own, overall));
+    const outcome = attempts[attempts.length - 1].outcome;
+    broken = wasBroken;
+    later ||= !page && !MISSES.has(outcome);
+    if (page?.blocks) {
+      text = { blocks: page.blocks, full: true, name: 'arXiv version (' + page.version + ')', url: page.url };
+      broken = false;
+    } else if (page?.abstract.length && !abstract) { // arXiv gives away titles and abstracts under CC0
+      abstract = page.abstract;
+      abstractSource = { name: 'arXiv abstract', url: 'https://arxiv.org/abs/' + preprint };
+    }
+    if (outcome !== 'different_paper') arxiv = {
+      id: preprint, url: 'https://arxiv.org/abs/' + preprint, licence: page?.licence ?? null, read: Boolean(page?.blocks),
+      note: page?.blocks ? 'We read the arXiv version of this paper (' + page.version + ').' + (own ? '' : ' The journal version may differ.')
+        : page && !page.open ? 'The full paper is open on arXiv, but its licence does not let us copy the text here. Paste its text for a full check.'
+        : later ? 'The full paper is open on arXiv, but we could not read it just now. Try again in a few minutes, or paste its text.'
+        : 'The full paper is open on arXiv, but we cannot read its text from here. Paste its text for a full check.',
+    };
   }
 
   const known = Boolean(text || abstract || meta.title);
   if (!known) {
     return broken
       ? fail(503, 'sources_unavailable', 'The paper databases did not answer. Try again, or paste the text.', true, attempts)
-      : fail(404, 'not_found', 'No paper with this ID was found in PubMed Central, Europe PMC or OpenAlex. Check the ID, or paste the text.', false, attempts);
+      : fail(404, 'not_found', 'No paper with this ID was found in PubMed Central, Europe PMC, OpenAlex or arXiv. Check the ID, or paste the text.', false, attempts);
   }
 
   const coverage: Coverage = text ? 'full_text' : abstract ? 'abstract_only' : 'metadata_only';
@@ -533,17 +637,17 @@ export async function GET(request: Request): Promise<Response> {
   const message = coverage === 'full_text'
     ? (built.truncated ? 'Full text, cut at the size limit.' : 'Full text.')
     : (coverage === 'abstract_only' ? 'Only the abstract could be read. ' : 'Only the title could be read. ')
-      + (broken ? 'A source did not answer, so full text may still exist. Try again, or paste the text.'
-        : 'No open full text is available to this tool. Paste the methods and results for a full check.');
+      + (broken || (later && !arxiv) ? 'A source did not answer, so full text may still exist. Try again, or paste the text.'
+        : arxiv ? arxiv.note : 'No open full text is available to this tool. Paste the methods and results for a full check.');
   return Response.json({
-    ok: true, coverage, message, retryable: broken && !text,
-    paper: { ...meta, doiUrl: meta.doi ? 'https://doi.org/' + encodeURI(meta.doi) : null, pmcUrl: meta.pmcid ? 'https://pmc.ncbi.nlm.nih.gov/articles/' + meta.pmcid + '/' : null },
+    ok: true, coverage, message, retryable: (broken || later) && !text,
+    paper: { ...meta, doiUrl: meta.doi ? 'https://doi.org/' + encodeURI(meta.doi) : null, pmcUrl: meta.pmcid ? 'https://pmc.ncbi.nlm.nih.gov/articles/' + meta.pmcid + '/' : null, ...(arxiv ? { arxiv } : {}) },
     source: text ? { name: text.name, url: text.url } : abstract ? abstractSource : null,
     counts: { sections: built.sections.length, sentences: built.sentenceCount, characters: built.characters },
     truncated: built.truncated, sections: built.sections, attempts,
   }, {
     headers: {
-      'Cache-Control': broken && !text ? 'no-store' : 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800',
+      'Cache-Control': broken && !text ? 'no-store' : later ? 'public, max-age=60, s-maxage=600' : 'public, max-age=300, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800',
       'X-Content-Type-Options': 'nosniff',
     },
   });

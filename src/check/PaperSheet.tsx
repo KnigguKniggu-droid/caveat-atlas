@@ -40,6 +40,7 @@ export function PaperSheet({ paper, rows, current, loading }: { paper: Paper | n
       {paper.retracted && <p className="retracted" role="alert">This paper has been retracted. Do not rely on it.</p>}
       <h2>{paper.url ? <a href={paper.url} target="_blank" rel="noreferrer">{paper.title}</a> : paper.title}</h2>
       {paper.authors && <p className="authors">{paper.authors.length > 130 ? paper.authors.split(', ').slice(0, 4).join(', ') + ' and others' : paper.authors}. Highlights added by us.</p>}
+      {paper.note && <p className="partial">{paper.note.text} <a href={paper.note.url} target="_blank" rel="noreferrer">Open it on arXiv</a>.</p>}
       {!whole && <p className="partial">This paper&rsquo;s licence does not clearly let us show the full text. These are the sentences we used. <a href={paper.url} target="_blank" rel="noreferrer">Read the rest at the source</a>.</p>}
       {sections.map((section, i) => (
         <section key={i} data-kind={section.kind}>

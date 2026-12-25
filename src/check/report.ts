@@ -77,7 +77,7 @@ export function report({ claim, paper, result, link, date }: { claim: string; pa
     '# Citation check', '',
     `**Claim:** ${cell(claim)}`, '',
     `**Paper:** ${pasted ? 'pasted text, so this report has no reference.' : `${cell(unstop(paper.title))}${where ? ` (${cell(where)})` : ''}. ${url}`}`, '',
-    `**Text read:** ${read}, ${result.sentences} sentence${result.sentences === 1 ? '' : 's'}.${more}${paper.retracted ? ' **This paper has been retracted.**' : paper.retracted === false ? ' No retraction notice found.' : ' We could not look up a retraction.'}`, '',
+    `**Text read:** ${read}, ${result.sentences} sentence${result.sentences === 1 ? '' : 's'}${paper.coverage === 'full-text' && /^arXiv /.test(paper.source) ? ` from the ${paper.source}` : ''}.${more}${paper.retracted ? ' **This paper has been retracted.**' : paper.retracted === false ? ' No retraction notice found.' : ' We could not look up a retraction.'}`, '',
     '| Condition | The claim says | The paper says | Mark |', '| --- | --- | --- | --- |',
     ...rows.map(r => `| ${LABELS[r.key].name} | ${cell(r.claim!.text)} | ${r.paper ? `“${cell(r.paper.quote)}”${r.paper.section ? ` (${cell(r.paper.section)})` : ''}` : 'No clear sentence found'} | **${STATUS[r.status]}** |`), '',
     ...(text ? [`> ${cell(signed(text, paper))}`, ''] : []),

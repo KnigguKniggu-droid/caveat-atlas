@@ -5,7 +5,7 @@ type Reply =
   | { ok: false; message: string }
   | {
       ok: true; coverage: 'full_text' | 'abstract_only' | 'metadata_only'; message: string; truncated: boolean;
-      paper: { doi: string | null; pmcid: string | null; title: string | null; authors: string | null; year: number | null; journal: string | null; license: string | null; isRetracted: boolean | null; doiUrl: string | null; pmcUrl: string | null };
+      paper: { doi: string | null; pmcid: string | null; title: string | null; authors: string | null; year: number | null; journal: string | null; license: string | null; isRetracted: boolean | null; doiUrl: string | null; pmcUrl: string | null; arxiv?: { url: string; note: string } };
       source: { name: string; url: string } | null;
       sections: (Omit<Section, 'title'> & { heading: string })[];
     };
@@ -48,7 +48,7 @@ export async function loadPaper(id: string, signal?: AbortSignal): Promise<Paper
     id: paper.doi ?? paper.pmcid ?? known, title: paper.title ?? 'Untitled paper', url: paper.doiUrl ?? paper.pmcUrl ?? source?.url ?? '', source: source?.name ?? '',
     coverage: body.coverage === 'full_text' ? 'full-text' : 'abstract', retracted: paper.isRetracted, truncated: body.truncated,
     ...(paper.authors && { authors: paper.authors }), ...(paper.journal && { journal: paper.journal }), ...(paper.year && { year: String(paper.year) }), ...(paper.doi && { doi: paper.doi }), ...(paper.pmcid && { pmcid: paper.pmcid }),
-    ...(paper.license && { licence: paper.license }),
+    ...(paper.license && { licence: paper.license }), ...(paper.arxiv && { note: { text: paper.arxiv.note, url: paper.arxiv.url } }),
     sections: body.sections.map(({ heading, ...s }) => ({ ...s, title: heading })),
   };
 }

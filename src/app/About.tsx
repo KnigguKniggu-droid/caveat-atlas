@@ -80,7 +80,7 @@ export function About() {
             <h3>What is new</h3>
             <p>Caveat Atlas began as our entry to the STEM2Connect AI Hackathon, where it won Gold Tier. That version showed saved examples. For SLAY HACKS we wrote a new app: the live check, the condition engine, the paper service, the comparison table, the draft check, the graph reader with its image model, and this screen. We kept the name and the idea. AI coding assistants wrote much of the code under our direction.</p>
             <h3>Papers and data</h3>
-            <p>PubMed Central open data, NCBI BioC, <a href="https://europepmc.org">Europe PMC</a> and <a href="https://openalex.org">OpenAlex</a>. Crossref finds the DOI for a title. Each paper keeps its own licence, shown above its text. SciFact, by the Allen Institute for AI, was used for testing only.</p>
+            <p>PubMed Central open data, NCBI BioC, <a href="https://europepmc.org">Europe PMC</a> and <a href="https://openalex.org">OpenAlex</a>, <a href="https://arxiv.org">arXiv</a> and Copernicus Publications. Crossref finds the DOI for a title. Each paper keeps its own licence, shown above its text. SciFact, by the Allen Institute for AI, was used for testing only.</p>
           </div>
           <div>
             <h3>AI models</h3>

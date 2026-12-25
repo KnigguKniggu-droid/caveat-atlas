@@ -73,7 +73,7 @@ The first `npm run dev` downloads two AI models (110 MB) and their graphics card
      |                        |                             |
      |              our server route asks                   |
      |              PubMed Central, Europe PMC              |
-     |              and OpenAlex for the text               |
+     |    OpenAlex, arXiv and Copernicus for the text       |
      |                        |                             |
      v                        v                             v
  +---------------------- in your browser -----------------------+
@@ -192,7 +192,7 @@ The direction model learned from Evidence Inference 2.0: MIT License, Copyright 
 
 The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We used figure panels from 872 open-access papers with a CC BY or CC0 licence: 526 for training, 83 for tuning and 263 for the test. `public/trained/figure-kind-papers.json` lists every paper. The caption table comes from the same training papers. We ship its numbers only, no caption text.
 
-**Data.** Paper text comes from PubMed Central open data, NCBI BioC, [Crossref](https://www.crossref.org), [Europe PMC](https://europepmc.org) and [OpenAlex](https://openalex.org). Each paper keeps its own licence. [SciFact](https://github.com/allenai/scifact) by the Allen Institute for AI (CC BY-NC 2.0) was used for testing only and is not in this repository.
+**Data.** Paper text comes from PubMed Central open data, NCBI BioC, [Europe PMC](https://europepmc.org), [OpenAlex](https://openalex.org), [arXiv](https://arxiv.org) and the open journals of [Copernicus Publications](https://publications.copernicus.org). From arXiv, we show full text only when the authors chose a Creative Commons licence. [Crossref](https://www.crossref.org) finds the DOI for a title. Each paper keeps its own licence. [SciFact](https://github.com/allenai/scifact) by the Allen Institute for AI (CC BY-NC 2.0) was used for testing only and is not in this repository.
 
 **Papers saved as examples** in `public/examples/`, all CC BY:
 
