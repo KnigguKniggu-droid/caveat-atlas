@@ -145,7 +145,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
         )}
         <form className="source" onSubmit={e => { e.preventDefault(); void start(claim, source); }}>
           <label htmlFor="paper">Paper</label>
-          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, link, title or pasted text" onFocus={e => { const box = e.target; requestAnimationFrame(() => box.select()); }}
+          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, link, title or pasted text" onFocus={e => { const box = e.target; requestAnimationFrame(() => document.activeElement === box && box.select()); /* select() also takes the focus back */ }}
             onChange={e => { setSource(e.target.value); setPaper(null); setActive(null); clear(); }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void start(claim, source); } }} />
           {busy ? <button key="stop" type="button" className="go" onClick={stop}>Stop</button> : <button key="run" ref={go} type="submit" className="go">{result && origin.kind === 'saved' ? 'Run it live' : 'Check conditions'}</button>}
