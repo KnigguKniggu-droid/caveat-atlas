@@ -20,6 +20,8 @@ const safety = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
   { key: 'Content-Security-Policy', value: policy },
 ];
+// AI crawlers and site copiers that give their name get a short note in place of the page. Search engines and people are not affected.
+const COPIERS = '.*(?:GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|Claude-Web|anthropic-ai|CCBot|PerplexityBot|Perplexity-User|Bytespider|Amazonbot|meta-externalagent|meta-externalfetcher|cohere-ai|cohere-training-data-crawler|Diffbot|ImagesiftBot|Omgilibot|Timpibot|YouBot|DuckAssistBot|AI2Bot|img2dataset|FirecrawlAgent|HTTrack|WebCopier|SiteSucker|Scrapy).*';
 const forever = [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }];
 
 const config: NextConfig = {
@@ -27,6 +29,9 @@ const config: NextConfig = {
   devIndicators: false,
   agentRules: false,
   images: { unoptimized: true }, // no page uses next/image, so its public resizing address is closed
+  async rewrites() {
+    return { beforeFiles: [{ source: '/:path((?!robots\\.txt$|no-copy\\.txt$).*)', has: [{ type: 'header', key: 'user-agent', value: COPIERS }], destination: '/no-copy.txt' }], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       { source: '/:path*', headers: [...isolation, ...safety] },
