@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { confirmAxis, findPanels, findTicks, readBars, readPoint, scaleOf, type Box, type Estimate, type Pixels, type Scale } from './chart';
+import { kindsOf, usePanels } from './kind';
 import type { Figure } from './types';
 import css from './FigureReader.module.css';
 
@@ -38,6 +39,13 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
   const [box, setBox] = useState<Box | null>(null), [rows, setRows] = useState<[number, number]>([0, 0]), [values, setValues] = useState(['', '']), [log, setLog] = useState(false);
   const [points, setPoints] = useState<{ x: number; y: number }[]>([]), [cursor, setCursor] = useState<{ x: number; y: number } | null>(null), [miss, setMiss] = useState('');
 
+  const frame = useRef<HTMLDivElement>(null), [near, setNear] = useState(false);
+  useEffect(() => {
+    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setNear(true); watch.disconnect(); } }, { rootMargin: '300px' });
+    if (frame.current) watch.observe(frame.current);
+    return () => watch.disconnect();
+  }, []);
+
   useEffect(() => {
     const stop = new AbortController();
     setPx(null); setError(''); setBox(null); setPoints([]); setValues(['', '']); setCursor(null); setMiss('');
@@ -58,6 +66,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
   }, [values, rows, ticks, log]);
   const bars = useMemo(() => (px && box && axis ? readBars(px, box, axis) : null), [px, box, axis]);
   const picked = useMemo(() => (px && box && axis ? points.map(p => readPoint(px, box, axis, p)).filter(p => p !== null) : []), [px, box, axis, points]);
+  const kinds = kindsOf(usePanels(px, near), box && { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
   const shown = picked.length ? picked : bars?.items ?? [];
   const scale = useMemo(() => (bars && box && axis ? scaleOf(bars.items, box, axis) : null), [bars, box, axis]);
 
@@ -96,7 +105,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
   const step = !px && error ? '' : !px ? 'Opening the figure.' : !box ? 'Click inside the chart you want to read.' : !axis ? 'Type the axis values that stand beside marks A and B. Click beside the axis to move a mark.' : bars?.items.length ? 'Bars are read. Click a line or a marker to read it instead.' : `${bars?.note ?? ''} Click a line or a marker to read it.`;
   if (!image) return <p className={css.state}>{figure.rights ? `${figure.label} belongs to another source: “${figure.rights}”` : `The open collection holds no image for ${figure.label}.`} <a href={paper.url} target="_blank" rel="noreferrer">See it in the paper</a>.</p>;
   return (
-    <div className={css.reader}>
+    <div className={css.reader} ref={frame}>
       <div className={css.picture} data-reading={!!box}>
         <img src={image} alt={`${figure.label}. ${figure.caption[0] ?? ''}`} />
         {px && <svg viewBox={`0 0 ${px.width} ${px.height}`} role="application" aria-label={`${figure.label}: move with the arrow keys, choose with Enter`} tabIndex={0} onPointerDown={place} onKeyDown={keys}>
@@ -110,6 +119,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
       <div className={css.side}>
       {scale && !picked.length && <Verdict scale={scale} floor={box?.floor} />}
       <p className={css.state} role="status">{error || miss || step}</p>
+      {kinds.length > 0 && <div className={css.kinds}><h3>What to check in this figure</h3>{kinds.map(k => <p key={k.kind}><b>{k.name}.</b> {k.check}</p>)}<small>Our own small image model named {kinds.length > 1 ? 'these kinds' : 'this kind'} of picture. It can be wrong.</small></div>}
       {box && <div className={css.axis}>
         {(['A', 'B'] as const).map((name, i) => <label key={name}>Value at {name}<input inputMode="decimal" value={values[i]} onChange={e => setValues(values.map((v, k) => (k === i ? e.target.value : v)))} /></label>)}
         <label className={css.box}><input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />Log axis</label>

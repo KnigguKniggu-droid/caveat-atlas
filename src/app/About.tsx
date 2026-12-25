@@ -23,6 +23,7 @@ export function About() {
             <p>We froze the engine, then ran it once on 36 new claims about 12 open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
             <p>An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong, used that set for practice from then on, and wrote the set above for the final test.</p>
             <p>We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never says a paper contradicts a claim.</p>
+            <p>Our image model names the kind of figure. On 656 panels from 263 papers it never saw, it named 384 and was right 365 times. We hid one kind, scatter plots, after seeing this test, so the number is slightly optimistic. It stays silent on the rest.</p>
             <h3>Two mistakes it still makes</h3>
             <p>Claim: mice improved &ldquo;after just three days&rdquo; with toys and a wheel. It says Same, because the paper gives the mice &ldquo;3 days of habituation&rdquo;. That was a different step of the study.</p>
             <p>Claim: &ldquo;healthy pensioners&rdquo; got better memory scores from games. It says Same, because the paper studied elderly people. They were patients with chronic schizophrenia.</p>
@@ -46,11 +47,12 @@ export function About() {
           <div>
             <p>The AI can choose the wrong sentence, including one about an earlier study. Read the quote in its place before you use it.</p>
             <p>It reads English text. It does not judge study quality, sample size, statistics or bias. Sometimes only the abstract is open, and we say so.</p>
+            <p>The graph reader gives estimates from pixels. It read every bar correctly in 17 of 25 test charts, so compare the marks with the chart.</p>
             <p>Do not use it to grade a student, accuse an author or make a health decision.</p>
           </div>
         </div>
         <h3>Your data</h3>
-        <p className="wide">The AI runs in your browser. When you check one paper, your claim and any pasted text stay on your device; our server receives only the DOI or PMC number and asks the open databases for the paper. When you press &ldquo;Find papers for this claim&rdquo;, the claim goes through our server to Europe PMC and OpenAlex. Our host may log requests and IP addresses. We have no accounts, no analytics and no database. A link you copy contains your claim.</p>
+        <p className="wide">The AI runs in your browser. When you check one paper, or a draft, your words and any pasted text stay on your device; our server receives only the DOI or PMC number and asks the open databases for the paper. When you press &ldquo;Find papers for this claim&rdquo;, the claim goes through our server to Europe PMC and OpenAlex. Our host may log requests and IP addresses. We have no accounts, no analytics and no database. A link you copy contains your claim.</p>
       </section>
 
       <footer className="about credits" id="credits" aria-labelledby="credits-title">
@@ -58,7 +60,7 @@ export function About() {
         <div className="columns">
           <div>
             <h3>What is new</h3>
-            <p>Caveat Atlas began as our entry to the STEM2Connect AI Hackathon, where it won Gold Tier. That version showed saved examples. For SLAY HACKS we wrote a new app: the live check, the condition engine, the paper service, the comparison table and this screen. We kept the name and the idea. AI coding assistants wrote much of the code under our direction.</p>
+            <p>Caveat Atlas began as our entry to the STEM2Connect AI Hackathon, where it won Gold Tier. That version showed saved examples. For SLAY HACKS we wrote a new app: the live check, the condition engine, the paper service, the comparison table, the draft check, the graph reader with its image model, and this screen. We kept the name and the idea. AI coding assistants wrote much of the code under our direction.</p>
             <h3>Papers and data</h3>
             <p>PubMed Central open data, NCBI BioC, <a href="https://europepmc.org">Europe PMC</a> and <a href="https://openalex.org">OpenAlex</a>. Each paper keeps its own licence, shown above its text. SciFact, by the Allen Institute for AI, was used for testing only.</p>
           </div>
@@ -66,6 +68,7 @@ export function About() {
             <h3>AI models</h3>
             <p>Finding sentences: <a href="https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2">ms-marco-MiniLM-L-6-v2</a> by cross-encoder, Apache-2.0, trained on MS MARCO, which Microsoft offers for non-commercial research. ONNX copy by Xenova.</p>
             <p>Picking exact words: <a href="https://huggingface.co/deepset/tinyroberta-squad2">tinyroberta-squad2</a> by deepset, CC BY 4.0, trained on SQuAD 2.0. ONNX copy by onnx-community.</p>
+            <p>Naming figures: our own model, trained from MobileNetV4-small (timm, Apache-2.0) on panels from <a href="/trained/figure-kind-papers.json">872 open-access papers</a>, CC BY or CC0.</p>
             <p>Written rules, not the AI, decide Same or Different.</p>
             <h3>Software and fonts</h3>
             <p>ONNX Runtime Web, Next.js and React, MIT. Hugging Face Tokenizers, Apache-2.0. Bricolage Grotesque and STIX Two Text, SIL Open Font License 1.1.</p>

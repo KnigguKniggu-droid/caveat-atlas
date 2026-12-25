@@ -1,0 +1,171 @@
+# Caveat Atlas
+
+Paste a claim and the paper it cites. See which conditions of the study match your claim, with the exact sentence from the paper.
+
+![Caveat Atlas compares a claim with the sentences of the paper it cites](docs/screenshot.png)
+
+Made for SLAY HACKS 2026 by Kartikeya Lathi and William Lu.
+
+## What it does
+
+A citation can be real and still not fit the sentence in front of it. A claim about children may cite a study of university students.
+
+Caveat Atlas splits a claim into five conditions and looks for each one in the paper:
+
+| Condition | Question |
+| --- | --- |
+| Who or what | Who or what was studied? |
+| Method | What was done? |
+| Setting | Which dose, place or time? |
+| Measure | What was measured? |
+| Value | Which number was reported? |
+
+Each condition gets one label:
+
+| Label | Meaning |
+| --- | --- |
+| Same | The words for this condition match. |
+| Different | The sentence we quote describes something else. |
+| Not confirmed | We found no clear sentence in the text we read. The paper may still state it. |
+| Nothing to compare | Your claim does not mention it. |
+
+The app never says that a claim is true or false. You can also:
+
+- copy a short caveat to put after the claim. A fixed template builds it from exact quotes.
+- copy a link that opens the same claim and paper.
+- search for papers about the claim and compare up to five of them.
+- check a whole draft: paste a paragraph with its DOIs, and each cited sentence is checked against its own paper.
+- open the figures of an open-access paper and compare how tall two bars look with the numbers on the axis. A small image model that we trained names the kind of figure and says what to check in it.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22.18 or newer (we tested 24.19) and an internet connection. You need no account, key or `.env` file.
+
+```sh
+git clone https://github.com/KnigguKniggu-droid/caveat-atlas.git
+cd caveat-atlas
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000.
+
+The first `npm run dev` downloads two AI models (110 MB) from Hugging Face and checks the SHA-256 of every file. Later runs use the files you have.
+
+| Command | What it does |
+| --- | --- |
+| `npm run build`, then `npm start` | Runs the production version |
+| `npm test` | Runs the unit tests. They need no models and no internet |
+| `npm run check` | Checks the TypeScript types |
+| `npm run models` | Downloads or repairs the model files |
+| `npm run engine` | Rebuilds the browser worker after a change in `engine/` |
+
+`OPENALEX_API_KEY` is optional. It raises the daily limit of the paper search.
+
+## How it works
+
+```text
+ your claim            DOI or PMC number              or pasted text
+     |                        |                             |
+     |              our server route asks                   |
+     |              PubMed Central, Europe PMC              |
+     |              and OpenAlex for the text               |
+     |                        |                             |
+     v                        v                             v
+ +---------------------- in your browser -----------------------+
+ |  1. Rules read the five conditions in the claim              |
+ |  2. Rules look for each one in the study's own sentences     |
+ |     and decide Same, Different or Not confirmed              |
+ |  3. Two small AI models choose the sentence and the words    |
+ |     to quote, and read claims that the word lists miss       |
+ |  4. Quote gate: a quote that is not in the paper word for    |
+ |     word is dropped, and its row becomes Not confirmed       |
+ +--------------------------------------------------------------+
+                              |
+                              v
+              five rows, each with its sentence
+```
+
+| Folder | Content |
+| --- | --- |
+| `engine/` | The rules, the model runtime and the browser worker |
+| `src/check/` | The screen, the quote gate (`verify.ts`) and the caveat template (`caveat.ts`) |
+| `src/draft/`, `src/figures/` | The draft check and the graph reader |
+| `src/app/api/` | The server routes that fetch papers and figures, and search |
+| `tests/` | Unit tests |
+
+**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
+
+## How often is it right?
+
+We froze the engine and ran it once on 36 new claims about 12 open-access papers.
+
+- **7 of 8** times it said Different, it was right.
+- **83 of 90** times it said Same, it was right.
+- **7 of 25** real differences were found. It misses most of them, so no red does not mean no problem.
+
+| Condition | Different, right | Same, right | Real differences found |
+| --- | --- | --- | --- |
+| Who or what | 2 of 3 | 25 of 27 | 2 of 5 |
+| Method | never said | 23 of 27 | 0 of 5 |
+| Setting | 2 of 2 | 13 of 13 | 2 of 5 |
+| Measure | 3 of 3 | 19 of 20 | 3 of 6 |
+| Value | never said | 3 of 3 | 0 of 4 |
+
+An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.
+
+After that run we changed which sentence the app quotes for some rows, and we added a note about "no difference" sentences. We have not repeated the test.
+
+An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong and used that set for practice from then on.
+
+We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never says that a paper contradicts a claim.
+
+**The figure model.** We trained a small image model (MobileNetV4, 5 MB) to name ten kinds of figure. On 656 panels from 263 papers that it never saw, it named 384 and was right 365 times. It said "not sure" for the rest. We hid scatter plots after this test, because that name was right only 26 of 33 times, so 365 of 384 is slightly optimistic. An AI assistant labelled the panels.
+
+## Limits
+
+- **Different** does not mean that the claim is false or the paper is wrong. Another study may support the claim.
+- **Same** does not mean that the result is true or the study is strong.
+- The AI can choose the wrong sentence, including one about an earlier study. Read the quote in its place before you use it.
+- It reads English text. It does not judge study quality, sample size, statistics or bias.
+- Only open-access papers have full text here. For other papers it reads the abstract, and it says so.
+- Do not use it to grade a student, accuse an author or make a health decision.
+
+## What is new
+
+Caveat Atlas began as our entry to the STEM2Connect AI Hackathon, where it won Gold Tier. That version showed saved examples.
+
+For SLAY HACKS we wrote a new app: the live check, the condition engine, the paper service, the comparison table, the draft check, the graph reader and the screen. We kept the name and the idea.
+
+## AI tools we used
+
+Claude Code, with Claude Opus 5.6, wrote much of the code and the tests under our direction.
+
+## Credits and licences
+
+**AI models.** We use 8-bit ONNX copies. The files are not in this repository. `engine/model-files.mjs` names the exact version of each one.
+
+| Model | Job | Licence | Copy we use |
+| --- | --- | --- | --- |
+| [ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) by cross-encoder | Finds sentences | Apache-2.0. Trained on MS MARCO, which Microsoft offers for non-commercial research | [Xenova](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2) |
+| [tinyroberta-squad2](https://huggingface.co/deepset/tinyroberta-squad2) by deepset | Picks exact words | CC BY 4.0. Trained on SQuAD 2.0 | [onnx-community](https://huggingface.co/onnx-community/tinyroberta-squad2-ONNX) |
+
+The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We trained it on figure panels from 872 open-access papers with a CC BY or CC0 licence. `public/trained/figure-kind-papers.json` lists every paper.
+
+**Data.** Paper text comes from PubMed Central open data, NCBI BioC, [Europe PMC](https://europepmc.org) and [OpenAlex](https://openalex.org). Each paper keeps its own licence. [SciFact](https://github.com/allenai/scifact) by the Allen Institute for AI (CC BY-NC 2.0) was used for testing only and is not in this repository.
+
+**Papers saved as examples** in `public/examples/`, all CC BY:
+
+- Van der Weel and Van der Meer, Frontiers in Psychology, [10.3389/fpsyg.2023.1219945](https://doi.org/10.3389/fpsyg.2023.1219945)
+- Moro and others, Journal of Translational Medicine, [10.1186/s12967-016-1044-0](https://doi.org/10.1186/s12967-016-1044-0)
+- Ratnayake and others, Scientific Reports, [10.1038/s41598-018-28254-8](https://doi.org/10.1038/s41598-018-28254-8)
+- Skowronek, Seifert and Lindberg, Scientific Reports, [10.1038/s41598-023-36256-4](https://doi.org/10.1038/s41598-023-36256-4)
+- Rogowsky, Calhoun and Tallal, Frontiers in Psychology, [10.3389/fpsyg.2020.00164](https://doi.org/10.3389/fpsyg.2020.00164). `public/figures/learning-styles-fig1.jpg` is a figure from this paper.
+
+**Software.** ONNX Runtime Web, Next.js and React: MIT. Hugging Face Tokenizers: Apache-2.0.
+
+**Fonts.** Bricolage Grotesque and STIX Two Text: SIL Open Font License 1.1.
+
+This project is not connected with or approved by any author, journal or database named here.
+
+<!-- LICENCE LINE: add "Our own code: MIT, see LICENSE." here after both team members agree. -->

@@ -17,6 +17,7 @@ const config: NextConfig = {
       { source: '/:path*', headers: [...isolation, { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
       { source: '/vendor/:path*', headers: forever },
       { source: '/models/:path*', headers: forever },
+      { source: '/trained/:path*', headers: forever },
     ];
   },
 };
