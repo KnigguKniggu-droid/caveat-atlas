@@ -12,3 +12,13 @@ test('a direction word in brackets does not raise a warning', () => {
   const own = lines('results', 'Nuanced thinking of teachers about students was linked to greater student engagement and burnout.');
   assert.equal(reversed('Teachers thinking (along with lower student engagement) was linked to burnout of students.', own), null);
 });
+test('a denied finding gets a warning, and the honest version does not', () => {
+  const own = lines('abstract', 'Handwriting practice significantly increased word recall in the older group.');
+  assert.equal(reversed('Handwriting practice did not increase word recall in the older group.', own)?.kind, 'direction');
+  assert.equal(reversed('Handwriting practice increased word recall in the older group.', own), null);
+  const flat = lines('abstract', 'Handwriting practice did not increase word recall in the older group.');
+  assert.equal(reversed('Handwriting practice increased word recall in the older group.', flat)?.kind, 'direction');
+  assert.equal(reversed('Handwriting practice did not increase word recall in the older group.', flat), null);
+  const both = lines('abstract', 'Handwriting practice not only increased word recall but also reduced errors in the older group.');
+  assert.equal(reversed('Handwriting practice increased word recall in the older group.', both), null);
+});

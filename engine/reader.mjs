@@ -222,10 +222,12 @@ export function direction(claim, own) {
 // Every form of a direction word, for claims that stay close to the paper's own sentence.
 const TURN = { up: /^(?:increas\w*|rais(?:e[sd]?|ing)|elevat\w*|higher|greater|larger|more|enhanc\w*|improv\w*|better|rose|grew|longer|faster|strengthen\w*|promot\w*)$/i, down: /^(?:decreas\w*|reduc\w*|lower(?:s|ed|ing)?|smaller|fewer|less|impair\w*|worsen\w*|worse|declin\w*|fell|shorter|slower|weaken\w*|inhibit\w*|suppress\w*|diminish\w*)$/i };
 const turnOf = w => TURN.up.test(w) ? 'up' : TURN.down.test(w) ? 'down' : null;
+/** "did not increase", "no significant increase": the direction word is denied. "not only increased" is not. */
+const denied = (words, i) => { for (let k = i - 1; k >= Math.max(0, i - 5); k--) { if (/^(?:but|and|while|whereas|[,;:])$/i.test(words[k])) return false; if (/^(?:not|no|never|neither|nor|without|cannot|failed|fails|didn|doesn|don|unable)$/i.test(words[k])) return !/^only$/i.test(words[k + 1]); } return false; };
 /** Lists each direction word with the content words around it. */
 function turns(text) {
-  const words = [...text.matchAll(/[\p{L}][\p{L}\p{N}-]*/gu)].map(m => m[0]), out = [];
-  words.forEach((w, i) => { const way = turnOf(w); if (!way) return; const side = list => terms(list.filter(x => !turnOf(x)).join(' ')); out.push({ way, word: w, near: new Set([...side(words.slice(i + 1, i + 6)).slice(0, 3), ...side(words.slice(Math.max(0, i - 6), i)).slice(-3)]) }); });
+  const words = [...text.matchAll(/[\p{L}][\p{L}\p{N}-]*|[,;:]/gu)].map(m => m[0]), out = [];
+  words.forEach((w, i) => { let way = turnOf(w); if (!way) return; if (denied(words, i)) way = `not ${way}`; const side = list => terms(list.filter(x => !turnOf(x)).join(' ')); out.push({ way, word: w, near: new Set([...side(words.slice(i + 1, i + 6)).slice(0, 3), ...side(words.slice(Math.max(0, i - 6), i)).slice(-3)]) }); });
   return out;
 }
 /** Finds a sentence of the study that says nearly the same as the claim, but with the opposite direction word at the same place. */
@@ -240,7 +242,7 @@ export function reversed(claim, own) {
     for (const m of mine) {
       const best = theirs.map(t => ({ t, n: [...m.near].filter(x => t.near.has(x)).length })).sort((a, b) => b.n - a.n)[0];
       if (!best || best.n < Math.min(3, Math.max(2, Math.ceil(m.near.size * 0.6)))) continue;
-      if (best.t.way === m.way) agree.add(m); else against.push({ m, s, part });
+      if (best.t.way === m.way) agree.add(m); else if (!(m.way.startsWith('not ') && best.t.way !== m.way.slice(4))) against.push({ m, s, part }); // "did not rise" agrees with "fell"
     }
   }
   const hit = against.filter(x => !agree.has(x.m)).sort((a, b) => b.part - a.part)[0];
@@ -313,7 +315,7 @@ export function where(claim, own, all) {
 const PART_WORDS = { half: 50, halves: 50, halved: 50, 'a third': 33.3, 'one third': 33.3, 'two thirds': 66.7, 'a quarter': 25, 'three quarters': 75 };
 const LOOSE = /\b(?:about|around|almost|nearly|roughly|over|more than|up to|some)\s*$/i;
 /** True for a cut-off such as "50% or more", and for "did not reduce it by more than 50%": the study did not find that number. */
-const limit = (text, m) => /^\s*\)?\s*(?:or (?:more|less|greater|higher|lower|fewer)|cut-?off|threshold)\b/i.test(text.slice(m.index + m[0].length)) || (/\b(?:more|less|greater|fewer|higher|lower) than\s*$|\bat least\s*$/i.test(text.slice(0, m.index)) && /\bnot\b|\bno\b/i.test(text.slice(0, m.index)));
+const limit = (text, m) => /^\s*\)?\s*(?:or (?:more|less|greater|higher|lower|fewer)|cut-?off|threshold)\b/i.test(text.slice(m.index + m[0].length)) || (/\b(?:more|less|greater|fewer|higher|lower) than\s*$|\bat least\s*$/i.test(text.slice(0, m.index)) && /\b(?:not|no|neither|nor|never|none)\b/i.test(text.slice(0, m.index)));
 export function amount(claim, sentences) {
   const at = m => span(claim, m), stems = terms(claim), overlap = s => terms(s.text).filter(q => stems.includes(q)).length;
   const share = /(?<![\w.-])(\d+(?:\.\d+)?) ?(?:%|per ?cent)/i.exec(claim), words = /(?<!and a |and )\b(halves|halved|half|a third|one third|two thirds|a quarter|three quarters)\b(?! (?:an? )?(?:day|hour|year|time))/i.exec(claim), of = /\b(\d+) (?:out )?of (\d+)\b/i.exec(claim), one = /\bone in (two|three|four|five|six|eight|ten|\d+)\b/i.exec(claim);

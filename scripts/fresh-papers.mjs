@@ -49,7 +49,7 @@ const renumber = t => { const m = /(?<![\d.])(\d{1,2}(?:\.\d+)?)\s?%/.exec(t); i
 /** The same amount in another unit. The answer must not turn into Different. */
 const reunit = t => { const m = /\b(\d{1,2})[ -]weeks?\b/.exec(t); return m ? t.replace(m[0], `${m[1] * 7} days`) : null; };
 /** The finding denied. The quote about the finding must be shown as a warning. */
-const deny = t => { const m = /\b(?:significantly )?(increased|decreased|reduced|improved|enhanced)\b/.exec(t); return m && !/\b(?:was|were|is|are|been|be|not|by|with|of|the|an?)\s+$/.test(t.slice(0, m.index)) ? `${t.slice(0, m.index)}did not ${{ increased: 'increase', decreased: 'decrease', reduced: 'reduce', improved: 'improve', enhanced: 'enhance' }[m[1]]}${t.slice(m.index + m[0].length)}` : null; };
+const deny = t => { const m = /\b(?:significantly )?(increased|decreased|reduced|improved|enhanced)\b/.exec(t); return m && !/\b(?:was|were|is|are|been|be|not|by|with|of|the|an?|on|for|to|in|from|and|or|cause|causes|show|showed|shows|had|have|has|its|their|that|which|also)\s+$/i.test(t.slice(0, m.index)) ? `${t.slice(0, m.index)}did not ${{ increased: 'increase', decreased: 'decrease', reduced: 'reduce', improved: 'improve', enhanced: 'enhance' }[m[1]]}${t.slice(m.index + m[0].length)}` : null; };
 
 const tally = {}, bad = [], times = [];
 const note = (test, right, detail) => { const t = tally[test] ??= [0, 0]; t[1]++; if (right) t[0]++; else bad.push({ test, ...detail }); };
