@@ -254,9 +254,12 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       const bad = [!t.rows.length && `no papers: ${t.said}`, t.rows.length && t.rows.every(r => r.failed) && `every paper failed: ${t.rows[0].failed}`, t.rows.some(r => r.bare) && 'a cell says same or different without a quote', RAW.test(t.rows.map(r => r.failed ?? '').join(' ')) && 'a raw error is shown'];
       const link = await tab.ev(middle, '#compare tbody a');
       if (link) {
+        // The models are warm, so this check can end before anyone sees it run. The address and the Paper box must change to the pressed paper.
+        const opened = () => { const at = new URLSearchParams(location.hash.slice(1)).get('paper'); return at && document.querySelector('#paper').value === at ? at : ''; };
+        const wanted = await tab.ev(() => new URLSearchParams(document.querySelector('#compare tbody a').getAttribute('href').slice(1)).get('paper')), before = await tab.ev(opened);
         await tab.press(link.x, link.y);
-        // The models are warm, so this check can end before anyone sees it run. The address and the Paper box tell if it opened.
-        if (!await tab.until(() => { const at = new URLSearchParams(location.hash.slice(1)).get('paper'); return Boolean(at) && document.querySelector('#paper').value === at; }, 3000)) bad.push('pressing a paper in the table does not open it in the checker');
+        if (!wanted || before === wanted) bad.push(`the test cannot tell if the paper opened: it was open before (${before})`);
+        else if (!await tab.until(opened, 3000) || await tab.ev(opened) !== wanted) bad.push('pressing a paper in the table does not open it in the checker');
         else { await settled(liveMs); const s = await look(); if (s.phase !== 'done') bad.push(`opening a paper from the table ended as "${s.phase}": ${s.state}`); }
       }
       return bad;
