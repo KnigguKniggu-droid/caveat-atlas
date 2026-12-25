@@ -13,7 +13,7 @@ export const threads = !inBrowser ? 4 : self.crossOriginIsolated ? Math.max(1, M
 ort.env.wasm.numThreads = threads;
 
 /** Reads a file once from the network, then from the browser's own cache. `onBytes` gets each new chunk size. */
-async function bytes(url, onBytes) {
+export async function bytes(url, onBytes) {
   const store = inBrowser && 'caches' in self ? await caches.open(CACHE).catch(() => null) : null;
   const hit = await store?.match(url);
   if (hit) { const buffer = await hit.arrayBuffer(); onBytes(buffer.byteLength); return new Uint8Array(buffer); }
@@ -31,7 +31,7 @@ async function bytes(url, onBytes) {
   await store?.put(url, new Response(data, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(() => {});
   return data;
 }
-const json = async (url, onBytes) => JSON.parse(new TextDecoder().decode(await bytes(url, onBytes)));
+export const json = async (url, onBytes) => JSON.parse(new TextDecoder().decode(await bytes(url, onBytes)));
 
 export class Model {
   /** @param {{ base: string, file?: string, maxLength?: number }} spec */

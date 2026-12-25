@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 export async function bundle(entry, options = {}) {
-  const out = await build({ entryPoints: [entry], absWorkingDir: root, bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', logLevel: 'silent', ...options });
+  const out = await build({ entryPoints: [entry], absWorkingDir: root, bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', logLevel: 'silent', define: { USE_GPU: 'false' }, ...options });
   return out.outputFiles[0].text;
 }
 export const load = async entry => import(`data:text/javascript;base64,${Buffer.from(await bundle(entry)).toString('base64')}`);

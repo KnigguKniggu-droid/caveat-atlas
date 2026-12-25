@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CHECKED, NEXT, READY, hasCard, remember, remembered, where, type Where } from './card';
 import { engine } from './engine';
 import { example, EXAMPLES, FIRST, type Example, type ExampleLink } from './examples';
 import { caveat, signed } from './caveat';
@@ -13,7 +14,7 @@ import { headline, unrelated, verify } from './verify';
 import { KEYS, LABELS, STATUS, type ConditionKey, type Note, type Paper, type Progress, type Result, type Row } from './types';
 
 type Phase = 'idle' | 'paper' | 'models' | 'check' | 'done' | 'error';
-type Origin = { kind: 'live' } | { kind: 'saved'; date: string };
+type Origin = { kind: 'live'; on: Where } | { kind: 'saved'; date: string };
 const MB = 110;
 const saved = (x: Example): Origin => ({ kind: 'saved', date: x.saved.date });
 
@@ -29,6 +30,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
   const [models, setModels] = useState<'waiting' | 'loading' | 'ready' | 'failed'>('waiting');
   const [message, setMessage] = useState('');
   const [active, setActive] = useState<ConditionKey | null>(() => lead(FIRST.result.rows));
+  const [card, setCard] = useState<{ found: boolean; on: boolean; works: boolean }>({ found: false, on: false, works: false });
   const abort = useRef<AbortController | null>(null);
   const run = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -38,14 +40,21 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
 
   const warm = useCallback(() => {
     setModels('loading');
-    engine.warm(p => setProgress(p)).then(() => setModels('ready'), error => { if (error.name !== 'AbortError') setModels('failed'); });
+    engine.warm(p => setProgress(p)).then(() => { setModels('ready'); setCard(c => ({ ...c, works: engine.card })); }, error => { if (error.name !== 'AbortError') setModels('failed'); });
   }, []);
   // Load the models while the visitor reads the first result. Phones and data savers wait for a press.
   useEffect(() => {
-    const net = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
-    if (!matchMedia('(pointer: coarse)').matches && !net.connection?.saveData && (net.deviceMemory ?? 8) >= 4) warm();
+    const on = remembered();
+    engine.use(on); setCard(c => ({ ...c, on }));
+    void hasCard().then(found => setCard(c => ({ ...c, found })));
+    if (mayWarm()) warm();
     return () => engine.stop();
   }, [warm]);
+  const useCard = (on: boolean) => {
+    remember(on); engine.use(on); setCard(c => ({ ...c, on, works: false })); setProgress(null); setMessage('');
+    // Turning the card on is a yes to its download. Turning it off follows the rule above.
+    if (on || mayWarm()) warm(); else setModels('waiting');
+  };
   useEffect(() => onClaim(claim), [claim, onClaim]);
   useEffect(() => onPaper(paper), [paper, onPaper]);
 
@@ -70,7 +79,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
       const raw = await engine.check(text, found, p => { if (mine === run.current) { setProgress(p); setPhase(p.step === 'models' ? 'models' : 'check'); } });
       if (mine !== run.current) return;
       const checked = verify(raw, text, found);
-      setModels('ready'); setResult(checked); setOrigin({ kind: 'live' }); setPhase('done'); setProgress(null);
+      setModels('ready'); setCard(c => ({ ...c, works: engine.card })); setResult(checked); setOrigin({ kind: 'live', on: where(engine.asked, engine.card) }); setPhase('done'); setProgress(null);
       setActive(lead(checked.rows));
       // The box that had the focus was disabled during the run. Put the focus on the result.
       requestAnimationFrame(() => {
@@ -142,7 +151,13 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
           {busy ? <button key="stop" type="button" className="go" onClick={stop}>Stop</button> : <button key="run" ref={go} type="submit" className="go">{result && origin.kind === 'saved' ? 'Run it live' : 'Check conditions'}</button>}
           {!busy && !editing && result && <button type="button" className="quiet" onClick={edit}>Edit claim</button>}
         </form>
-        <p className="state" role="status">{status({ phase, progress, models, message, origin, source, result, claim, abstract: paper?.coverage === 'abstract' })}</p>
+        <p className="state" role="status">{status({ phase, progress, models, message, origin, source, result, claim, abstract: paper?.coverage === 'abstract', on: where(card.on, card.works) })}</p>
+        {(card.found || card.on) && (
+          <label className="card">
+            <input type="checkbox" checked={card.on} disabled={busy} onChange={e => useCard(e.target.checked)} />
+            <span><b>Use my graphics card</b> Faster checks, after a second download of about 105 MB.</span>
+          </label>
+        )}
         <div className="examples" role="group" aria-label="Examples">
           <span>Examples</span>
           {EXAMPLES.map(x => <button key={x.slug} type="button" aria-pressed={claim === x.claim && source === x.paperId} disabled={busy} onClick={() => void open(x.slug)}>{x.name}</button>)}
@@ -212,19 +227,26 @@ export function Copy({ label, text, title }: { label: string; text: () => string
 }
 
 const lead = (rows: Row[]): ConditionKey | null => (rows.find(r => r.status === 'different') ?? rows.find(r => r.status === 'same') ?? rows.find(r => r.claim))?.key ?? null;
+/** Phones, data savers and small machines wait for a press. */
+const mayWarm = () => {
+  const net = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+  return !matchMedia('(pointer: coarse)').matches && !net.connection?.saveData && (net.deviceMemory ?? 8) >= 4;
+};
 const size = (claim: string) => (claim.length > 170 ? 's' : claim.length > 90 ? 'm' : 'l');
 
-function status(s: { phase: Phase; progress: Progress | null; models: string; message: string; origin: Origin; source: string; result: Result | null; claim: string; abstract: boolean }) {
+function status(s: { phase: Phase; progress: Progress | null; models: string; message: string; origin: Origin; source: string; result: Result | null; claim: string; abstract: boolean; on: Where }) {
   const loading = s.progress?.step === 'models' ? `, ${Math.round((100 * s.progress.done) / Math.max(1, s.progress.total))}%` : '';
   if (s.phase === 'error') return s.message;
   if (s.phase === 'paper') return findId(s.source) || !isTitle(s.source) ? 'Fetching the open-access text' : 'Looking for a paper with this title';
   if (s.phase === 'models') return `Loading the AI models${loading}`;
   if (s.phase === 'check') return s.progress?.step === 'compare' ? `Comparing conditions, ${s.progress.done} of ${s.progress.total}` : 'Reading the paper on this device';
   if (s.result && s.message) return s.message;
-  if (s.result && s.origin.kind === 'live') return `Checked on this device: ${s.result.sentences} ${s.result.sentences === 1 ? 'sentence' : 'sentences'} in ${(s.result.ms.total / 1000).toFixed(1)} s. ${s.abstract ? 'Only the abstract is open to this app. Paste the methods and results for a full check.' : 'This check did not send your claim.'}`;
+  // Only after the switch moved: a live result is on the page and the models load again.
+  if (s.result && s.origin.kind === 'live' && s.models === 'loading') return `Loading the AI models${loading}.`;
+  if (s.result && s.origin.kind === 'live') return `${CHECKED[s.origin.on]}: ${s.result.sentences} ${s.result.sentences === 1 ? 'sentence' : 'sentences'} in ${(s.result.ms.total / 1000).toFixed(1)} s. ${s.abstract ? 'Only the abstract is open to this app. Paste the methods and results for a full check.' : 'This check did not send your claim.'}${s.models === 'ready' && s.origin.on !== s.on ? NEXT[s.on] : ''}`;
   if (s.result && s.origin.kind === 'saved') {
     const base = `Saved output from our engine, run on ${s.origin.date}. `;
-    return base + (s.models === 'ready' ? 'The AI is ready: run it live on this device.' : s.models === 'failed' ? 'The AI models did not load here. Press Run it live to try again.' : s.models === 'loading' ? `Loading the AI models${loading}.` : `Running it live downloads ${MB} MB of AI models once.`);
+    return base + (s.models === 'ready' ? READY[s.on] : s.models === 'failed' ? 'The AI models did not load here. Press Run it live to try again.' : s.models === 'loading' ? `Loading the AI models${loading}.` : `Running it live downloads ${MB} MB of AI models once.`);
   }
   if (s.claim.length >= 300) return 'Only the first 300 characters fit here. For more, use Check a whole draft below.';
   if (isPasted(s.source)) return `Pasted text, ${s.source.trim().split(/\s+/).length.toLocaleString('en')} words. It stays in this browser.`;

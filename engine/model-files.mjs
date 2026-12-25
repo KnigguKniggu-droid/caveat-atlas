@@ -19,3 +19,14 @@ export const MODEL_FILES = {
     },
   },
 };
+// The same two models with 16-bit floats, for visitors who turn on the graphics card. fetch-models.mjs downloads `source` and packs it into `file` with pack-model.mjs.
+export const GPU_FILES = {
+  'rank-minilm': {
+    source: ['onnx/model_fp16.onnx', 45_609_313, 'a8b79f5c22bc717c0082cb30424365f59d6689b86cfa0c4b293832acf158c66f'],
+    file: ['onnx/model_gpu.onnx', 23_149_496, 'da8573885a50982cbbede08426cdd2bc6d2b7de345ca2c453d64b0da78dc15ee'],
+  },
+  'qa-tinyroberta': {
+    source: ['onnx/model_fp16.onnx', 163_229_074, 'e8a51309d4931e60ac98e29bff8eb95579e82088673f68c5f735db1cc6facf28'],
+    file: ['onnx/model_gpu.onnx', 82_145_447, '95c77273a1b851a663eb23eb517d1611ff43ae7098411a5bce9aa7676aba023c'],
+  },
+};

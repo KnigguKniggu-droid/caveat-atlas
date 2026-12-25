@@ -53,7 +53,7 @@ npm run dev
 
 Open http://localhost:3000.
 
-The first `npm run dev` downloads two AI models (110 MB) from Hugging Face and checks the SHA-256 of every file. Later runs use the files you have.
+The first `npm run dev` downloads two AI models (110 MB) and their graphics card versions (209 MB, packed to 105 MB) from Hugging Face, and checks the SHA-256 of every file. Later runs use the files you have.
 
 | Command | What it does |
 | --- | --- |
@@ -139,6 +139,8 @@ This test is easier than real claims, because each claim uses the paper's own wo
 
 **Real sentences from Wikipedia.** Real claims are harder. We took 60 sentences from 54 Wikipedia articles, each with one cited paper in open full text, and checked them on the live site. Code picked the sentences, not a person. The app marked 72 conditions Same, 3 Different and 52 Not confirmed. Two AI readers judged all 3 Different marks and the one direction warning, and all 4 were wrong. In one case the app read "ill informed" as an illness. In two cases the paper was a review without results of its own. One reader also judged 40 of the Same marks: 35 fit the paper, 4 did not and 1 was unclear. No person has checked these verdicts.
 
+**The graphics card switch.** It is optional and off by default. On one PC (Radeon RX 7900 XT, 30 practice claims, 150 rows) the middle check went from 932 ms to 112 ms. No mark changed, and 14 of 150 quotes changed. The first load took about 2.5 s longer. Our sealed test measured the processor version only, and we have not tried other graphics cards.
+
 **The direction model.** We trained a small linear model (250 KB) to read whether a sentence says that an outcome went up, went down or did not change. It learned from labels that medical doctors gave to trial reports ([Evidence Inference 2.0](https://github.com/jayded/evidence-inference)). On 1,908 test passages that it never saw:
 
 | | Our old rules | The model |
@@ -179,7 +181,7 @@ For SLAY HACKS we wrote a new app: the live check, the condition engine, the pap
 
 ## Credits and licences
 
-**AI models.** We use 8-bit ONNX copies. The files are not in this repository. `engine/model-files.mjs` names the exact version of each one.
+**AI models.** We use 8-bit ONNX copies. The optional graphics card switch uses 16-bit copies that we pack to the same size. The files are not in this repository. `engine/model-files.mjs` names the exact version of each one.
 
 | Model | Job | Licence | Copy we use |
 | --- | --- | --- | --- |
