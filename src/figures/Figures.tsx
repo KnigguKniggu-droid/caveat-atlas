@@ -33,7 +33,7 @@ export function Figures({ paper }: { paper: Paper | null }) {
       const found = body as PaperFigures, open = mayShow({ ...paper, coverage: 'full-text', licence: found.licence }), figures = found.figures.filter(f => f.images.length && !f.rights);
       if (!open) setMessage('This paper’s licence does not clearly let us show its figures. Open them at the source.');
       else if (!figures.length) setMessage('The open collection holds no figure images for this paper.');
-      else { setShown({ title: paper.title, url: found.url, licence: found.licence, figures }); setIndex(0); setMessage(''); }
+      else { setShown({ title: paper.title, url: found.url, licence: found.licence, figures }); setIndex(0); setMessage(`${figures.length} ${figures.length === 1 ? 'figure' : 'figures'}. We can read bars and lines with a y axis. Some papers have none.`); }
     } catch (error) { setMessage((error as Error).name === 'TimeoutError' ? 'The figures took too long to load.' : (error as Error).message || 'The figures did not load.'); }
     finally { setBusy(false); }
   };

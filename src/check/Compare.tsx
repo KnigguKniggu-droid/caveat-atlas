@@ -41,7 +41,7 @@ export function Compare({ claim }: { claim: string }) {
       </div>
       {table.lines.length > 0 && (
         <table>
-          <caption>&ldquo;{table.claim}&rdquo;{done && named.length > 0 && <b> {full.length ? `${full.length} of ${table.lines.length} papers match every condition we can check.` : `None of these ${table.lines.length} papers matches every condition.`}</b>}</caption>
+          <caption>&ldquo;{table.claim}&rdquo;{done && named.length > 1 && <b> {full.length ? `${full.length} of ${table.lines.filter(l => l.rows).length} papers ${full.length === 1 ? 'matches' : 'match'} all ${named.length} conditions we read in the claim.` : `None of these ${table.lines.filter(l => l.rows).length} papers matches every condition.`}</b>}</caption>
           <thead><tr><th scope="col">Paper</th>{named.map(k => <th key={k} scope="col">{LABELS[k].name}<span>{words(k)}</span></th>)}</tr></thead>
           <tbody>
             {table.lines.map(line => (

@@ -11,6 +11,16 @@ const of = (a: number, b: number) => (b ? `${a} of ${b}` : 'never said');
 export function About() {
   return (
     <>
+      <section className="about" id="how" aria-labelledby="how-title">
+        <h2 id="how-title">What the AI does, and what it may not do</h2>
+        <ol className="how">
+          <li><b>AI ranks the sentences.</b> A small language model on your device finds the lines of the paper that deal with your claim.</li>
+          <li><b>AI picks the words.</b> A second model marks the exact words to show, such as who took part.</li>
+          <li><b>Rules decide.</b> Written rules, not the AI, say Same or Different. Unclear cases become Not confirmed.</li>
+          <li><b>Code checks the quote.</b> A quote that is not in the paper word for word is thrown away.</li>
+        </ol>
+      </section>
+
       <section className="about accuracy" id="accuracy" aria-labelledby="accuracy-title">
         <h2 id="accuracy-title">How often is it right?</h2>
         <div className="counts">

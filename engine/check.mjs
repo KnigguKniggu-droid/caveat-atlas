@@ -2,6 +2,8 @@
 import { checkConditions } from './conditions/engine.mjs';
 import { annotate, quoteOf, terms } from './conditions/text.mjs';
 import * as L from './conditions/lexicon.mjs';
+import { findClosest } from './closest.mjs';
+import CLOSEST from './closest.weights.json' with { type: 'json' };
 import { agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -44,7 +46,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const closest = async (query, lines) => {
     if (!lines.length) return null; if (lines.length === 1 || !models?.rank) return cite(lines[0]);
     const pool = lines.slice(0, 24), scores = await models.rank(pool.map(s => [query, s.text]));
-    return cite(pool[scores.map((v, i) => [v + (pool[i].type === 'abstract' ? 1 : 0), i]).sort((a, b) => b[0] - a[0])[0][1]]);
+    return cite(pool[scores.map((v, i) => [v + (pool[i].type === 'abstract' ? 1 : 0) - (WEAK.test(pool[i].text) ? 4 : 0), i]).sort((a, b) => b[0] - a[0])[0][1]]);
   };
 
   // When no word list fits, the question model reads the claim itself.
@@ -59,9 +61,12 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
     const species = who.status !== 'different' || !L.GROUPS[who.claim] || !L.GROUPS[who.paper];
     const spot = located(at, who.quote);
     // "You" only names a group when the study was not done in people.
-    if (species && !(human && who.status !== 'different') && !(group.found.length && who.status !== 'different')) parts.push({ claim: whoSpan, status: who.status === 'not_stated' ? 'not-stated' : who.status, lines: spot ? [spot.s] : [], label: who.paper });
+    if (species && !(human && who.status !== 'different') && !(group.found.length && who.status !== 'different')) parts.push({ claim: whoSpan, status: who.status === 'not_stated' || (who.status === 'same' && !named(whoSpan.text, own)) ? 'not-stated' : who.status, lines: spot ? [spot.s] : [], label: who.paper });
   }
   parts.push(...group.found);
+  // A dish is not a patient: the claim names people, the study names no participants and calls itself in vitro.
+  const dish = !group.lines.length && SOMEONE.test(claim) && !/\bcells?\b/i.test(claim) && at.filter(s => s.type === 'abstract' && /\bin vitro\b|\bcell culture\b|\bcell lines?\b/i.test(s.text));
+  if (dish?.length && !parts.some(p => p.status !== 'not-stated')) { const put = claimSpan(claim, '', L.HUMAN); if (put) { parts.length = 0; parts.push({ claim: put, status: 'different', lines: dish, label: 'cells in a dish' }); } }
   const size = (old.setting.details ?? []).find(d => /^sample size/.test(d.why) && d.claim);
   if (size) { const spot = located(at, size.quote), put = claimSpan(claim, size.claim); if (put) parts.push({ claim: put, status: size.status === 'not_stated' ? 'not-stated' : size.status, lines: spot ? [spot.s] : [], label: size.paper, count: true }); }
   const lead = worst(parts);
@@ -111,6 +116,8 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const rows = [population, method, setting, measure, value];
   // One claim word belongs to one condition.
   const taken = []; for (const r of rows) { if (!r.claim) continue; if (taken.some(t => t.start < r.claim.end && t.end > r.claim.start)) { r.claim = null; r.paper = null; r.status = 'not-stated'; r.why = ''; } else taken.push(r.claim); }
+  // For an open row, a small trained model picks the study's own sentence that a reader should look at. It never sets a status.
+  for (const r of rows) if (r.claim && r.status === 'not-stated') { const c = await findClosest({ key: r.key, words: r.claim.text, claim, own }, models?.rank, CLOSEST), s = c && own.find(x => x.id === c.sentenceId); if (s) r.paper = cite(s); }
   return { rows, notes: notes(claim, own, all), stance: null, sentences: at.length, ms: { rank: ranked - t0, compare: performance.now() - ranked, total: performance.now() - t0 } };
 }
 /** Table rows as sentences, so a number in a table can confirm a value. */
@@ -118,6 +125,12 @@ const tableLines = sections => sections.filter(s => s.kind === 'table').flatMap(
 /** People around the participants. Their words must not stand as proof for the participants themselves. */
 const OTHERS = /\b(?:parents?|guardians?|mothers?|fathers?|caregivers?|teachers?|clinicians?|experimenters?)\b/i;
 const ADVICE = /\b(?:should|must|urge|recommend\w*|future|suggest\w*)\b/i;
-const weigh = s => (/\d/.test(s.text) ? 2 : 0) + (s.type === 'abstract' ? 2 : 0) + (/\b(?:recruit|enrol|took part|participated|randomi|were included)\w*/i.test(s.text) ? 1 : 0);
+/** True of the text, but no proof of what the study did. */
+const WEAK = /\b(?:excluded|exclusion criteria|we searched|evidence before this study|(?:is|are) defined as)\b/i;
+const weigh = s => (WEAK.test(s.text) ? -4 : 0) + (/\d/.test(s.text) ? 2 : 0) + (s.type === 'abstract' ? 2 : 0) + (/\b(?:recruit|enrol|took part|participated|randomi|were included)\w*/i.test(s.text) ? 1 : 0);
 const worst = list => list.find(p => p.status === 'different') ?? list.find(p => p.status === 'not-stated') ?? list[0];
 const row = (key, part) => ({ key, claim: part?.claim ?? null, paper: null, status: part?.status ?? 'not-stated', why: '' });
+
+/** 'Some people took part' does not confirm a named group such as nurses or soldiers: the paper must use the word. */
+const BROAD = /^(?:patients?|participants?|people|persons?|humans?|volunteers?|respondents?|mice|rats|cells?)$/i;
+const named = (group, own) => BROAD.test(group) || own.some(s => new RegExp(`\\b${escape(group.split(' ').pop().replace(/s$/i, ''))}s?\\b`, 'i').test(s.text));

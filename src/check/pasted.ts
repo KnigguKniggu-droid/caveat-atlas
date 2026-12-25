@@ -1,8 +1,26 @@
 import type { Paper, Section } from './types';
 
-const ID = /^(?:doi:\s*)?(?:https?:\/\/\S+|10\.\d{4,9}\/\S+|PMC\d+(?:\.\d+)?)$/i;
-export const isId = (value: string) => ID.test(value.trim());
-export const isPasted = (value: string) => !isId(value) && value.trim().length >= 80 && /\s/.test(value.trim());
+const PLAIN = /^(?:doi:\s*)?(?:10\.\d{4,9}\/\S+|PMC\d+(?:\.\d+)?)$/i;
+/** The DOI or PMC number inside a pasted link or citation: publisher pages, PubMed Central, arXiv. Null when there is none. */
+export function findId(value: string): string | null {
+  const text = value.trim();
+  if (PLAIN.test(text)) return text.replace(/^doi:\s*/i, '');
+  if (/\s/.test(text) || !/^(?:https?:\/\/|www\.|doi\.org|arxiv)/i.test(text)) return null;
+  let link = text; try { link = decodeURIComponent(text); } catch { /* keep the link as it is */ }
+  const pmc = /\bPMC[1-9]\d{0,9}\b/i.exec(link); if (pmc) return pmc[0].toUpperCase();
+  const arxiv = /arxiv(?:\.org\/(?:abs|pdf|html)\/|:)(\d{4}\.\d{4,5})/i.exec(link); if (arxiv) return `10.48550/arXiv.${arxiv[1]}`;
+  const doi = /10\.\d{4,9}\/[^\s?#&"<>]+/.exec(link); if (!doi) return null;
+  return doi[0].replace(/(?:\/(?:full|abstract|pdf|epdf|html|fulltext|meta|figures?|tables?))+\/?$/i, '').replace(/(?:\.pdf|\/|[.,;)])$/i, '');
+}
+export const isId = (value: string) => findId(value) !== null;
+const ENDS = /[.!?](?=\s|$)|[\u3002\uff01\uff1f]/g;
+/** One line with fewer than two sentences is a title, not the text of a paper. */
+export const isTitle = (value: string) => { const t = value.trim(); return !isId(t) && !/^(?:https?:|www\.)/i.test(t) && !/\n/.test(t) && t.length >= 15 && t.length <= 300 && t.split(/\s+/).length >= 3 && (t.match(ENDS)?.length ?? 0) < 2 && !/[\u3002\uff01\uff1f]/.test(t); };
+export const isPasted = (value: string) => !isId(value) && !isTitle(value) && value.trim().length >= 80 && /[\s\u3002\uff01\uff1f]/.test(value.trim());
+
+// A full stop after these does not end a sentence.
+const SHORT = /(?:^|[\s(])(?:e\.g|i\.e|vs|cf|ca|approx|al|figs?|eqs?|refs?|nos?|dr|prof|spp?)\.$/i;
+const join = (all: string[], text: string) => { if (SHORT.test(all.at(-1) ?? '')) all.push(`${all.pop()} ${text}`); else all.push(text); return all; };
 
 /** Reads a pasted paper on this device. Nothing is sent anywhere. */
 export function pastedPaper(value: string): Paper {
@@ -10,7 +28,7 @@ export function pastedPaper(value: string): Paper {
   let n = 0;
   const sections: Section[] = value.slice(0, 200_000).split(/\n\s*\n+/).map(block => ({
     title: '',
-    sentences: Array.from(segmenter.segment(block.replace(/\s+/g, ' ').trim()), s => s.segment.trim()).filter(Boolean).map(text => ({ id: `p${n++}`, text })),
+    sentences: Array.from(segmenter.segment(block.replace(/\s+/g, ' ').trim()), s => s.segment.trim()).filter(Boolean).reduce(join, []).map(text => ({ id: `p${n++}`, text })),
   })).filter(s => s.sentences.length);
   return { id: 'pasted', title: 'Your pasted text', url: '', source: 'Pasted', coverage: 'pasted', truncated: value.length > 200_000, sections };
 }

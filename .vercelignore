@@ -1,0 +1,8 @@
+# The Vercel CLI does not read .gitignore, so this list keeps private and unused files off the server.
+.env*
+shots
+audit-report
+*.log
+dev.pid
+*.tsbuildinfo
+public/models/nli-deberta-v3-xsmall

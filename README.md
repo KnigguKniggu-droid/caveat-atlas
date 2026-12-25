@@ -27,7 +27,7 @@ Each condition gets one label:
 | Same | The words for this condition match. |
 | Different | The sentence we quote describes something else. |
 | Not confirmed | We found no clear sentence in the text we read. The paper may still state it. |
-| Nothing to compare | Your claim does not mention it. |
+| None read in claim | We found no such words in your claim. The page lists the words it did not check. |
 
 The app never says that a claim is true or false. You can also:
 

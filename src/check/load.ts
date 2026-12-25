@@ -1,5 +1,6 @@
 import type { Paper, Section } from './types';
-import { isId, isPasted, pastedPaper } from './pasted';
+import { findId, isPasted, isTitle, pastedPaper } from './pasted';
+import type { FoundPapers } from './find';
 
 type Reply =
   | { ok: false; message: string }
@@ -10,17 +11,28 @@ type Reply =
       sections: (Omit<Section, 'title'> & { heading: string })[];
     };
 
-/** Only the paper's ID is sent. The claim and any pasted text stay on this device. */
+const plain = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Looks up a pasted title. Only an equal title counts, so the reader never gets a similar paper by mistake. */
+async function byTitle(title: string, signal?: AbortSignal): Promise<string> {
+  const response = await fetch('/api/search', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ claim: title.trim() }), signal }).catch(error => { if (signal?.aborted) throw error; return null; });
+  const found = await response?.json().catch(() => null) as FoundPapers | null, want = plain(title);
+  const hit = found?.candidates?.find(c => { const t = plain(c.title); return t === want || (want.length > 40 && t.startsWith(want)); });
+  if (!hit?.doi && !hit?.pmcid) throw new Error('We found no paper with exactly this title. Paste its DOI, or at least two sentences of its text.');
+  return hit.doi ?? hit.pmcid!;
+}
+
+/** Only the paper's ID, or its title when you paste one, is sent. The claim and any pasted text stay on this device. */
 export async function loadPaper(id: string, signal?: AbortSignal): Promise<Paper> {
   if (isPasted(id)) return pastedPaper(id);
-  if (!isId(id)) throw new Error('Enter a DOI or a PMC number, or paste at least one paragraph of the paper.');
-  const response = await fetch(`/api/paper?id=${encodeURIComponent(id.trim())}`, { signal }).catch(error => { if (signal?.aborted) throw error; return null; });
+  const known = findId(id) ?? (isTitle(id) ? await byTitle(id, signal) : null);
+  if (!known) throw new Error('Enter a DOI, a PMC number, a link that contains one, or the paper\u2019s title. You can also paste its text.');
+  const response = await fetch(`/api/paper?id=${encodeURIComponent(known)}`, { signal }).catch(error => { if (signal?.aborted) throw error; return null; });
   const body = await response?.json().catch(() => null) as Reply | null;
   if (!body) throw new Error('The paper service did not answer. Try again, or paste the text of the paper.');
   if (!body.ok || body.coverage === 'metadata_only') throw new Error(body.message);
   const { paper, source } = body;
   return {
-    id: paper.doi ?? paper.pmcid ?? id, title: paper.title ?? 'Untitled paper', url: paper.doiUrl ?? paper.pmcUrl ?? source?.url ?? '', source: source?.name ?? '',
+    id: paper.doi ?? paper.pmcid ?? known, title: paper.title ?? 'Untitled paper', url: paper.doiUrl ?? paper.pmcUrl ?? source?.url ?? '', source: source?.name ?? '',
     coverage: body.coverage === 'full_text' ? 'full-text' : 'abstract', retracted: paper.isRetracted, truncated: body.truncated,
     ...(paper.authors && { authors: paper.authors }), ...(paper.journal && { journal: paper.journal }), ...(paper.year && { year: String(paper.year) }), ...(paper.doi && { doi: paper.doi }), ...(paper.pmcid && { pmcid: paper.pmcid }),
     ...(paper.license && { licence: paper.license }),

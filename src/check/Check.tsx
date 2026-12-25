@@ -7,6 +7,7 @@ import { caveat, signed } from './caveat';
 import { loadPaper } from './load';
 import { PaperSheet, Quoted } from './PaperSheet';
 import { isPasted } from './pasted';
+import { foreign, offTopic, unread } from './unread';
 import { headline, unrelated, verify } from './verify';
 import { KEYS, LABELS, STATUS, type ConditionKey, type Note, type Paper, type Progress, type Result, type Row } from './types';
 
@@ -31,6 +32,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
   const run = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
   const go = useRef<HTMLButtonElement>(null);
+  const band = useRef<HTMLHeadingElement>(null);
 
   const warm = useCallback(() => {
     setModels('loading');
@@ -68,6 +70,8 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
       const checked = verify(raw, text, found);
       setModels('ready'); setResult(checked); setOrigin({ kind: 'live' }); setPhase('done'); setProgress(null);
       setActive(lead(checked.rows));
+      // The box that had the focus was disabled during the run. Put the focus on the result.
+      requestAnimationFrame(() => { if (document.activeElement === document.body) band.current?.focus({ preventScroll: true }); });
     } catch (error) {
       if (mine !== run.current || (error as Error).name === 'AbortError') return;
       const reason = (error as Error).name === 'TimeoutError' ? 'The paper service took too long.' : (error as Error).message || 'The check did not finish.';
@@ -91,7 +95,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
   const stop = () => {
     const checking = phase === 'check' || phase === 'models';
     run.current++; abort.current?.abort(); setPhase('idle'); setProgress(null); setMessage('');
-    if (checking) { engine.stop(); warm(); }
+    if (checking) { engine.stop(); if (models === 'ready') warm(); else setModels('waiting'); }
     requestAnimationFrame(() => go.current?.focus());
   };
   const open = async (slug: string) => {
@@ -125,13 +129,13 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
         )}
         <form className="source" onSubmit={e => { e.preventDefault(); void start(claim, source); }}>
           <label htmlFor="paper">Paper</label>
-          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, PMC number or pasted text"
+          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, link, title or pasted text"
             onChange={e => { setSource(e.target.value); setPaper(null); setActive(null); clear(); }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void start(claim, source); } }} />
           {busy ? <button key="stop" type="button" className="go" onClick={stop}>Stop</button> : <button key="run" ref={go} type="submit" className="go">{result && origin.kind === 'saved' ? 'Run it live' : 'Check conditions'}</button>}
           {!busy && !editing && result && <button type="button" className="quiet" onClick={edit}>Edit claim</button>}
         </form>
-        <p className="state" role="status">{status({ phase, progress, models, message, origin, source, result })}</p>
+        <p className="state" role="status">{status({ phase, progress, models, message, origin, source, result, claim })}</p>
         <div className="examples" role="group" aria-label="Examples">
           <span>Examples</span>
           {EXAMPLES.map(x => <button key={x.slug} type="button" aria-pressed={claim === x.claim && source === x.paperId} disabled={busy} onClick={() => void open(x.slug)}>{x.name}</button>)}
@@ -142,8 +146,9 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
 
       <section className="ledger" aria-label="Study conditions">
         <div className="verdict">
-          <h2>{result && paper ? headline(rows, paper.coverage) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
+          <h2 ref={band} tabIndex={-1}>{result && paper?.retracted && <strong>Retracted paper. </strong>}{result && paper ? (foreign(claim) ? 'This check reads English claims only' : headline(rows, paper.coverage)) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
           {note && paper && <p className="note">{note}</p>}
+          {!note && rows.some(r => r.status === 'same') && <p className="note">No red does not mean no problem. The check misses many real differences, so read the quotes.</p>}
           {note && paper && <Copy label="Copy the caveat" text={() => signed(note, paper)} />}
           {result && !isPasted(source) && <Copy label="Copy link" text={link} title="The link contains your claim." />}
         </div>
@@ -164,26 +169,29 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
             );
           })}
         </ol>
-        {result && <Notes notes={result.notes} wrong={unrelated(rows)} peer={EXAMPLES.find(x => x.paperId === source && x.claim === claim)?.peer} />}
+        {result && <Notes notes={result.notes} skipped={unread(claim, rows, result.notes.map(n => n.words))} wrong={unrelated(rows) || (!!paper && offTopic(claim, paper))} peer={EXAMPLES.find(x => x.paperId === source && x.claim === claim)?.peer} />}
       </section>
     </main>
   );
 }
 
-function Notes({ notes, wrong, peer }: { notes: Note[]; wrong: boolean; peer?: ExampleLink['peer'] }) {
-  if (!notes.length && !wrong && !peer) return null;
+function Notes({ notes, skipped, wrong, peer }: { notes: Note[]; skipped: string[]; wrong: boolean; peer?: ExampleLink['peer'] }) {
+  if (!notes.length && !skipped.length && !wrong && !peer) return null;
   return (
     <ul className="notes">
-      {wrong && <li><b>Check the paper.</b> None of the stated conditions matched, so this may not be the paper the claim cites.</li>}
+      {wrong && <li><b>Check the paper.</b> Few of the claim&rsquo;s words fit it, so this may not be the paper the claim cites.</li>}
       {peer && <li><b>Other researchers:</b> {peer.text} <a href={`https://doi.org/${peer.doi}`} target="_blank" rel="noreferrer">{peer.by}</a></li>}
       {notes.map(n => (
         <li key={n.kind}>
           {n.kind === 'none' && <><b>Also read this sentence.</b> The paper also reports finding no difference or no link: &ldquo;{n.quote}&rdquo;</>}
+          {n.kind === 'direction' && <><b>Check the direction.</b> Your claim says &ldquo;{n.words}&rdquo;. Compare it with this sentence: &ldquo;{n.quote}&rdquo;</>}
+          {n.kind === 'unsure' && <><b>Not checked:</b> whether the effect goes the way &ldquo;{n.words}&rdquo; says.</>}
           {n.kind === 'cause' && <><b>Cause.</b> The claim says &ldquo;{n.words}&rdquo;. The paper describes itself as &ldquo;{n.quote}&rdquo;, which cannot show cause on its own.</>}
           {n.kind === 'comparison' && <><b>Not checked:</b> the comparison &ldquo;{n.words}&rdquo;.</>}
           {n.kind === 'review' && <><b>Review.</b> The paper says &ldquo;{n.quote}&rdquo;. It pools other studies, so conditions can vary between them.</>}
         </li>
       ))}
+      {skipped.length > 0 && <li><b>Words we did not check:</b> {skipped.join(', ')}.</li>}
     </ul>
   );
 }
@@ -197,18 +205,19 @@ export function Copy({ label, text, title }: { label: string; text: () => string
 const lead = (rows: Row[]): ConditionKey | null => (rows.find(r => r.status === 'different') ?? rows.find(r => r.status === 'same') ?? rows.find(r => r.claim))?.key ?? null;
 const size = (claim: string) => (claim.length > 170 ? 's' : claim.length > 90 ? 'm' : 'l');
 
-function status(s: { phase: Phase; progress: Progress | null; models: string; message: string; origin: Origin; source: string; result: Result | null }) {
+function status(s: { phase: Phase; progress: Progress | null; models: string; message: string; origin: Origin; source: string; result: Result | null; claim: string }) {
   const loading = s.progress?.step === 'models' ? `, ${Math.round((100 * s.progress.done) / Math.max(1, s.progress.total))}%` : '';
   if (s.phase === 'error') return s.message;
   if (s.phase === 'paper') return 'Fetching the open-access text';
   if (s.phase === 'models') return `Loading the AI models${loading}`;
   if (s.phase === 'check') return s.progress?.step === 'compare' ? `Comparing conditions, ${s.progress.done} of ${s.progress.total}` : 'Reading the paper on this device';
   if (s.result && s.message) return s.message;
-  if (s.result && s.origin.kind === 'live') return `Checked on this device: ${s.result.sentences} sentences in ${(s.result.ms.total / 1000).toFixed(1)} s. Your claim was not sent to our server.`;
+  if (s.result && s.origin.kind === 'live') return `Checked on this device: ${s.result.sentences} ${s.result.sentences === 1 ? 'sentence' : 'sentences'} in ${(s.result.ms.total / 1000).toFixed(1)} s. This check did not send your claim.`;
   if (s.result && s.origin.kind === 'saved') {
     const base = `Saved output from our engine, run on ${s.origin.date}. `;
     return base + (s.models === 'ready' ? 'The AI is ready: run it live on this device.' : s.models === 'failed' ? 'The AI models did not load here. Press Run it live to try again.' : s.models === 'loading' ? `Loading the AI models${loading}.` : `Running it live downloads ${MB} MB of AI models once.`);
   }
+  if (s.claim.length >= 300) return 'Only the first 300 characters fit here. For more, use Check a whole draft below.';
   if (isPasted(s.source)) return `Pasted text, ${s.source.trim().split(/\s+/).length.toLocaleString('en')} words. It stays in this browser.`;
   return 'Press Enter to check. The claim stays in this browser.';
 }
