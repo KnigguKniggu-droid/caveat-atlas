@@ -11,7 +11,7 @@ export type Estimate = {
   x: number; y: number; // where the value was read, in image pixels
   left: number; right: number; color: [number, number, number];
 };
-export type Reading = { kind: 'estimate'; chart: 'bar' | 'point'; items: Estimate[]; note: string };
+export type Reading = { kind: 'estimate'; chart: 'bar' | 'point'; items: Estimate[]; note: string; /** The bars run on below the plot area, so its lower edge is a grid line and not the axis. */ deeper?: boolean };
 
 // How far, in pixels, a reading may be off. Set on generated charts, then checked on published ones.
 const PIXEL_ERROR = 1.5;
@@ -31,6 +31,14 @@ function ground(px: Pixels, box: Box): [number, number, number] {
     if (n > best) { best = n; key = k; }
   }
   return [key >> 10, (key >> 5) & 31, key & 31].map(v => Math.min(255, v * 8 + (v === 31 ? 7 : 4))) as [number, number, number];
+}
+
+/** The paper colour of a plot. Wide bars can cover more of it than the paper does, so the colour around the plot wins when it also shows inside. */
+function paperOf(px: Pixels, box: Box): [number, number, number] {
+  const inside = ground(px, box), page = ground(px, { left: 0, top: 0, right: px.width - 1, bottom: px.height - 1 });
+  let own = 0, all = 0;
+  for (let y = box.top; y <= box.bottom; y += 3) for (let x = box.left; x <= box.right; x += 3) { if (far(px.data, at(px, x, y), page) <= 12) own++; all++; }
+  return own > 0.15 * all ? page : inside;
 }
 
 type Line = { at: number; from: number; to: number };
@@ -90,15 +98,34 @@ export function findPanels(px: Pixels): Box[] {
   const found = seen.sort((a, b) => b.rank - a.rank).map(s => s.box);
   // A break in the y axis leaves a second, longer line just above the lowest part.
   const sides = lines(px, true, Math.max(40, px.height * 0.08), 55);
-  const whole = found.flatMap(b => sides.filter(v => Math.abs(v.at - b.left) <= 3 && v.to < b.top && b.top - v.to < px.height / 20 && v.to - v.from > b.bottom - b.top).slice(0, 1).map(v => ({ left: b.left, top: v.from, right: b.right, bottom: v.to, floor: b.bottom })));
-  return [...whole, ...found].slice(0, 12);
+  const whole = found.flatMap(b => sides.filter(v => Math.abs(v.at - b.left) <= 3 && v.to < b.top && b.top - v.to < px.height / 20 && v.to - v.from > b.bottom - b.top && through(px, b, v.to)).slice(0, 1).map(v => ({ left: b.left, top: v.from, right: b.right, bottom: v.to, floor: b.bottom })));
+  return [...whole, ...found].slice(0, 40);
+}
+
+/** True when the bars run on across the break. Two separate charts, one above the other, have open paper or an x axis there. */
+function through(px: Pixels, low: Box, foot: number): boolean {
+  const paper = ground(px, { ...low, top: Math.max(0, foot - (low.bottom - low.top)) }), full = (x: number, y: number) => far(px.data, at(px, x, y), paper) > 45;
+  let both = 0, one = 0, wide = 0;
+  for (let x = low.left + 6; x < low.right - 2; x++) { const a = full(x, foot - 4) && full(x, foot - 6), b = full(x, low.top + 4) && full(x, low.top + 6); if (a && b) both++; else if (a || b) one++; wide++; }
+  return both > 0.05 * wide && both < 0.95 * wide && one < 0.25 * both;
 }
 
 /** Pixel rows of the tick marks on the y axis: outside it, else inside it, else the grid lines. */
-export const findTicks = (px: Pixels, box: Box) => marks(px, box, true);
+export const findTicks = (px: Pixels, box: Box) => tidy(marks(px, box, true));
+
+/** The end of the axis line or a printed digit can stand a few pixels beside a tick mark. The one that fits the other marks stays. */
+function tidy(ticks: number[]): number[] {
+  const out = [...ticks];
+  for (;;) {
+    const gaps = out.slice(1).map((t, i) => t - out[i]), usual = middle(gaps), i = gaps.findIndex(g => g < 0.3 * usual && g < 9);
+    if (out.length < 4 || i < 0) return out;
+    const off = (t: number) => middle(out.filter((_, k) => k !== i && k !== i + 1).map(o => { const n = (o - t) / usual; return Math.abs(n - Math.round(n)); }));
+    out.splice(off(out[i]) > off(out[i + 1]) ? i : i + 1, 1);
+  }
+}
 
 function marks(px: Pixels, box: Box, grid: boolean): number[] {
-  const light = luma(ground(px, box), 0), top = Math.max(3, box.top - 6), foot = Math.min(px.height - 4, box.bottom + 6);
+  const light = luma(paperOf(px, box), 0), top = Math.max(3, box.top - 6), foot = Math.min(px.height - 4, box.bottom + 6);
   const drop = (x: number, y: number) => light - luma(px.data, at(px, Math.min(px.width - 1, Math.max(0, x)), y));
   const peaks = (ink: number[], least: number) => {
     const out: number[] = [], floor = middle(ink);
@@ -147,7 +174,7 @@ function estimate(axis: Axis, y: number, more: number): Pick<Estimate, 'kind' | 
 
 /** Marks every pixel that belongs to a drawn object: coloured ink, plus paper that ink fully encloses, such as a white bar. */
 function objects(px: Pixels, box: Box) {
-  const w = box.right - box.left + 1, h = box.bottom - box.top + 1, paper = ground(px, box), ink = new Uint8Array(w * h);
+  const w = box.right - box.left + 1, h = box.bottom - box.top + 1, paper = paperOf(px, box), ink = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) ink[y * w + x] = far(px.data, at(px, box.left + x, box.top + y), paper) > 45 ? 1 : 0;
   // A thin pale row or column that crosses most of the plot is a grid line.
   const pale = (x: number, y: number) => { const i = at(px, box.left + x, box.top + y), d = px.data; return luma(d, i) > luma(paper, 0) - 110 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 24; };
@@ -228,12 +255,13 @@ export function readBars(px: Pixels, box: Box, axis: Axis): Reading {
   if (found.filter(f => f.stack).length > found.length / 4) return none('These bars look stacked. Stacked bars cannot be read here.');
   const items = found.filter(f => f.to - f.from + 1 >= 0.5 * usual)
     .map((f): Estimate => ({ ...estimate(axis, box.top + f.y, 0), x: box.left + (f.from + f.to) / 2, left: box.left + f.from, right: box.left + f.to, color: f.color }));
-  return { kind: 'estimate', chart: 'bar', items: items.sort((a, b) => a.x - b.x), note: items.length ? 'Estimates read from the pixels of the figure. Very low bars can be missing.' : 'No bars that stand on the axis were found.' };
+  const paper = paperOf(px, box), below = items.filter(e => { let same = 0, n = 0; if (far(e.color, 0, paper) > 45) for (let x = Math.ceil(e.left); x <= e.right; x++) for (const y of [box.bottom + 7, box.bottom + 11]) if (y < px.height) { n++; if (far(px.data, at(px, x, y), e.color) <= 40) same++; } return n > 0 && same > 0.7 * n; }).length;
+  return { kind: 'estimate', chart: 'bar', ...(!box.floor && below > 0.3 * items.length && { deeper: true }), items: items.sort((a, b) => a.x - b.x), note: items.length ? 'Estimates read from the pixels of the figure. Very low bars can be missing.' : 'No bars that stand on the axis were found.' };
 }
 
 /** The mark nearest to a click: the centre of a round or square marker, or the middle of a line. For line and scatter charts. */
 export function readPoint(px: Pixels, box: Box, axis: Axis, click: { x: number; y: number }): Estimate | null {
-  const R = 16, S = 2 * R + 1, paper = ground(px, box), cx = Math.round(click.x), cy = Math.round(click.y);
+  const R = 16, S = 2 * R + 1, paper = paperOf(px, box), cx = Math.round(click.x), cy = Math.round(click.y);
   const inside = (x: number, y: number) => x > box.left + 1 && x <= box.right && y >= box.top && y < box.bottom + 8 && x < px.width && y < px.height;
   const paperAt = (x: number, y: number) => !inside(x, y) || far(px.data, at(px, x, y), paper) <= 60;
   let seed: [number, number] | null = null, near = 9 ** 2;
@@ -270,11 +298,35 @@ export function readPoint(px: Pixels, box: Box, axis: Axis, click: { x: number; 
 }
 
 export type Scale = { fair: boolean; base: number; looks: number; is: number; high: Estimate; low: Estimate };
-/** Compares how tall two bars are drawn with how high their values are. Null when the bars cannot be compared this way. */
-export function scaleOf(items: Estimate[], box: Box, axis: Axis): Scale | null {
+const STEPS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
+/** True when the tick marks prove an even scale: equal distances, and a round step such as 2 or 25 that the typed values are multiples of.
+ *  A log axis, a break in the axis and a mistyped value all fail this. */
+export function isEven(ticks: number[], axis: Axis, box: Box): boolean {
+  const [up, down] = axis.a.y < axis.b.y ? [axis.a, axis.b] : [axis.b, axis.a];
+  if (axis.log || axis.slack || up.value <= down.value) return false;
+  const own = ticks.filter(t => t >= up.y - 0.5 && t <= down.y + 0.5).sort((a, b) => a - b), gaps = own.slice(1).map((t, i) => t - own[i]);
+  if (gaps.length < 2) return false;
+  const least = Math.min(...gaps), near = middle(gaps.filter(g => g < 1.4 * least)), count = Math.round((down.y - up.y) / near), unit = (down.y - up.y) / count;
+  // Marks beyond the two typed ones count too: a break or a log scale can start below them. The ends of the axis line are no marks.
+  if (ticks.some(t => { if (!own.includes(t) && (Math.abs(t - box.bottom) < 5 || Math.abs(t - box.top) < 5)) return false; const n = (t - up.y) / unit; return Math.abs(n - Math.round(n)) * unit > 2 + 0.01 * Math.abs(t - up.y); })) return false;
+  // One missing tick mark is fine. If most are missing, the marks prove nothing.
+  if (own.length < 0.6 * (count + 1)) return false;
+  const step = (up.value - down.value) / count, size = step / 10 ** Math.floor(Math.log10(step) + 1e-9), whole = down.value / step;
+  return STEPS.some(n => Math.abs(size - n) < 1e-6 * n) && Math.abs(whole - Math.round(whole)) < 1e-6 * Math.max(1, Math.abs(whole));
+}
+
+/** Compares how tall two bars are drawn with how high their values are. Null when that would not be fair or not sure:
+ *  a false "looks 40% taller" is worse than no answer. */
+export function scaleOf({ items, deeper }: Reading, box: Box, axis: Axis, ticks: number[]): Scale | null {
   const base = valueAt(axis, box.bottom), floor = box.floor ?? box.bottom, bars = items.filter(e => e.value > 0 && floor - e.y > 3);
-  if (axis.log || bars.length < 2) return null;
+  if (deeper || !isEven(ticks, axis, box) || bars.length < 2 || items.some(e => e.value < 0)) return null;
   const sorted = [...bars].sort((a, b) => b.value - a.value), high = sorted[0], low = sorted[sorted.length - 1], span = high.value - Math.min(0, base);
   if (base < -0.03 * span) return null; // bars that hang from a zero line inside the plot
-  return { fair: base <= 0.03 * span && !box.floor, base, looks: (floor - high.y) / (floor - low.y), is: high.value / low.value, high, low };
+  if (floor - high.y < 0.2 * (floor - box.top)) return null; // dots of a scatter plot that lie on the axis look like tiny bars
+  const looks = (floor - high.y) / (floor - low.y), is = high.value / low.value;
+  if (base <= 0.03 * span && !box.floor) return { fair: true, base, looks, is, high, low };
+  // Speak only when the gap in height is clearly more than the gap in value, also after the reading error.
+  const surely = (floor - high.y - PIXEL_ERROR) / (floor - low.y + PIXEL_ERROR);
+  if (floor - low.y < 15 || low.low <= 0 || surely < 1.1 * (high.high / low.low)) return null;
+  return { fair: false, base, looks, is, high, low };
 }

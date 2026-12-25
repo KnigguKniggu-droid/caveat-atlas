@@ -68,7 +68,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
   const picked = useMemo(() => (px && box && axis ? points.map(p => readPoint(px, box, axis, p)).filter(p => p !== null) : []), [px, box, axis, points]);
   const kinds = kindsOf(usePanels(px, near), box && { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
   const shown = picked.length ? picked : bars?.items ?? [];
-  const scale = useMemo(() => (bars && box && axis ? scaleOf(bars.items, box, axis) : null), [bars, box, axis]);
+  const scale = useMemo(() => (bars && box && axis ? scaleOf(bars, box, axis, ticks) : null), [bars, box, axis, ticks]);
 
   function choose(at: { x: number; y: number }) {
     if (!px) return;
@@ -117,7 +117,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
         </svg>}
       </div>
       <div className={css.side}>
-      {scale && !picked.length && <Verdict scale={scale} floor={box?.floor} />}
+      {scale && !picked.length && <Verdict scale={scale} names={[bars!.items.indexOf(scale.high) + 1, bars!.items.indexOf(scale.low) + 1]} floor={box?.floor} />}
       <p className={css.state} role="status">{error || miss || step}</p>
       {kinds.length > 0 && <div className={css.kinds}><h3>What to check in this figure</h3>{kinds.map(k => <p key={k.kind}><b>{k.name}.</b> {k.check}</p>)}<small>Our own small image model named {kinds.length > 1 ? 'these kinds' : 'this kind'} of picture. It can be wrong.</small></div>}
       {box && <div className={css.axis}>
@@ -134,12 +134,12 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
   );
 }
 
-function Verdict({ scale, floor }: { scale: Scale; floor?: number }) {
+function Verdict({ scale, names, floor }: { scale: Scale; names: [number, number]; floor?: number }) {
   if (scale.fair) return <p className={css.fair}><b>Drawn to scale.</b> The axis starts at zero, so bar height matches the value.</p>;
   return (
     <p className={css.cut}>
       <b>Looks {times(scale.looks)}.</b> <b>Is {higher(scale.is)}.</b>
-      <span>{floor ? 'The y axis has a break' : `The y axis starts near ${Number(scale.base.toPrecision(2))}`}, so the gap between the tallest and the lowest bar looks bigger than the numbers. Many good papers cut the axis; it is not a sign of cheating.</span>
+      <span>{floor ? 'The y axis has a break' : `The y axis starts near ${Number(scale.base.toPrecision(2))}`}, so bar {names[0]} stands further above bar {names[1]} than the numbers do. These are the highest and the lowest bar that we could read. Many good papers cut the axis; it is not a sign of cheating.</span>
     </p>
   );
 }

@@ -2,6 +2,7 @@
 import { checkConditions } from './conditions/engine.mjs';
 import { annotate, quoteOf, terms } from './conditions/text.mjs';
 import * as L from './conditions/lexicon.mjs';
+import { acidity, count, country, crowd, figure, kind, measured, trim, unseen, when } from './fields.mjs';
 import { findClosest } from './closest.mjs';
 import CLOSEST from './closest.weights.json' with { type: 'json' };
 import { agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll } from './reader.mjs';
@@ -26,7 +27,8 @@ function claimSpan(claim, label, source) {
   const hit = (source && word(source).exec(claim)) || (label && new RegExp(escape(label), 'i').exec(claim));
   return hit ? { start: hit.index, end: hit.index + hit[0].length, text: hit[0] } : null;
 }
-const located = (at, quote) => { const s = quote && at.find(x => quote.a < x.b && quote.b > x.a); return s ? { s, text: s.text.slice(Math.max(0, quote.a - s.a), Math.min(s.text.length, quote.b - s.a)) } : null; };
+/** A quote can cover two sentences. The one that holds the paper's own words is the proof. */
+const located = (at, quote, words) => { const list = quote ? at.filter(x => quote.a < x.b && quote.b > x.a) : [], want = words?.split(', ')[0], s = (want && list.find(x => x.text.includes(want))) || list[0]; return s ? { s, text: s.text.slice(Math.max(0, quote.a - s.a), Math.min(s.text.length, quote.b - s.a)) } : null; };
 const cite = (s, quote = s.text) => ({ quote: quote.length > 420 ? quoteOf(s.text, { a: 0, b: s.text.length }).text : quote, sentenceId: s.id, section: s.section });
 
 export async function check({ claim, sections }, models, onProgress = () => {}) {
@@ -69,6 +71,10 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   if (dish?.length && !parts.some(p => p.status !== 'not-stated')) { const put = claimSpan(claim, '', L.HUMAN); if (put) { parts.length = 0; parts.push({ claim: put, status: 'different', lines: dish, label: 'cells in a dish' }); } }
   const size = (old.setting.details ?? []).find(d => /^sample size/.test(d.why) && d.claim);
   if (size) { const spot = located(at, size.quote), put = claimSpan(claim, size.claim); if (put) parts.push({ claim: put, status: size.status === 'not_stated' ? 'not-stated' : size.status, lines: spot ? [spot.s] : [], label: size.paper, count: true }); }
+  const many = !size && count(claim, own, all), metal = kind(claim, 'population', own, all);
+  if (many) parts.push(many);
+  const whole = size?.status === 'not_stated' && crowd(claim, own, all); if (whole) { const i = parts.findIndex(p => p.count); parts[i < 0 ? parts.length : i] = whole; }
+  if (metal && !parts.length) parts.push(metal);
   const lead = worst(parts);
   const population = row('population', lead);
   if (lead?.lines.length) {
@@ -83,6 +89,9 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   // Method
   let did = design(claim, own) ?? exposure(read, claim, own, all);
   if (!did || (did.status === 'not-stated' && !read.exposures.length)) { const told = [clause(claim, read), await tell('What causes the effect?')].find(t => t && !read.outcomes.some(o => o.claim.start < t.end && o.claim.end > t.start)); if (told && !(population.claim && told.start < population.claim.end && told.end > population.claim.start)) did = phrase(told, own) ?? did; }
+  const sort = kind(claim, 'method', own, all); if (sort && (sort.status === 'different' || did?.status !== 'same' || (sort.status !== 'same' && overlap(sort.claim, did.claim)))) did = sort;
+  // The other words of a phrase do not confirm a word that the paper never uses.
+  if (did?.status === 'same' && !did.rx && !design(claim, own) && unseen(did.claim.text, all)) did = { claim: did.claim, status: 'not-stated', lines: [] };
   const method = row('method', did);
   if (did?.lines.length) { method.paper = await closest(`${did.claim.text}: what the study did`, did.lines.filter(s => !ADVICE.test(s.text)).length ? did.lines.filter(s => !ADVICE.test(s.text)) : did.lines); if (did.status === 'different') method.why = `The claim is about ${did.claim.text}. The study is about ${did.label}.`; }
   step();
@@ -90,8 +99,13 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   // Setting: dose, duration, temperature or place. Every stated part must be found before the row says "same".
   const topic = terms(claim).filter(t => !/^\d/.test(t)), found = [];
   for (const x of [length(claim, own, topic, read.exposures[0]?.rx), place(claim, own, all)]) if (x && !found.some(f => f.claim.start < x.claim.end && f.claim.end > x.claim.start)) found.push(x);
-  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote); if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper }); }
-  const spotted = worst(found), setting = row('setting', spotted);
+  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote, d.paper); if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper }); }
+  for (const x of [when(claim, own, all), acidity(claim, own), kind(claim, 'setting', own, all)]) if (x && !found.some(f => overlap(f.claim, x.claim))) found.push({ ...x, rx: null });
+  const land = country(claim, all); if (land) { const i = found.findIndex(f => overlap(f.claim, land.claim)); land.rx = null; if (i < 0) found.push(land); else if (found[i].status === 'not-stated') found[i] = land; }
+  if (method.claim && !did.sure) for (const f of found) method.claim = trim(method.claim, f.claim);
+  // "240 German students": a different place keeps its own row, and the group keeps the other words.
+  if (population.claim && population.status !== 'different') for (const f of found) if (f.status === 'different') population.claim = trim(population.claim, f.claim);
+  const clear = found.filter(f => !population.claim || !overlap(f.claim, population.claim)), spotted = worst(clear.length ? clear : found), setting = row('setting', spotted);
   if (spotted?.lines.length) {
     setting.paper = (spotted.rx && await ask(spotted.time ? 'How long did it last?' : 'Where was the study done?', spotted.lines, t => spotted.rx.test(t))) ?? await closest(`${spotted.claim.text} ${claim}`, spotted.lines);
     if (spotted.status === 'different') setting.why = `The claim says ${spotted.claim.text}. The paper gives ${spotted.label}.`;
@@ -100,6 +114,8 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
 
   // Measure
   let what = outcome(read, own, all);
+  const exact = kind(claim, 'measure', own, all); if (exact) what = exact;
+  what ??= measured(claim, own);
   if (!what) { const told = await tell('What outcome changed?'); if (told) what = phrase(told, own); }
   const measure = row('measure', what);
   if (what?.lines.length) {
@@ -109,7 +125,9 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   step();
 
   // Value: a percentage, or a word such as "half"
-  const sum = amount(claim, at.filter(s => !s.prior).concat(tableLines(sections))), value = row('value', sum);
+  const numbers = at.filter(s => !s.prior).concat(tableLines(sections)), sum = result(amount(claim, numbers), figure(claim, numbers)), value = row('value', sum);
+  // A number keeps its own row. The method keeps the words around it.
+  if (method.claim && value.claim && !did?.sure) method.claim = trim(method.claim, value.claim);
   if (sum?.lines.length) value.paper = await closest(claim, sum.lines);
   step();
 
@@ -130,6 +148,9 @@ const OTHERS = /\b(?:parents?|guardians?|mothers?|fathers?|caregivers?|teachers?
 const ADVICE = /\b(?:should|must|urge|recommend\w*|future|suggest\w*)\b/i;
 /** True of the text, but no proof of what the study did. */
 const WEAK = /\b(?:excluded|exclusion criteria|we searched|evidence before this study|(?:is|are) defined as)\b/i;
+/** A number with its unit says more than the bare number. */
+const result = (plain, unit) => (!plain || (unit && /^[\d.,]+$/.test(plain.claim.text) && overlap(plain.claim, unit.claim)) ? unit ?? plain : plain);
+const overlap = (a, b) => a.start < b.end && a.end > b.start;
 const weigh = s => (WEAK.test(s.text) ? -4 : 0) + (/\d/.test(s.text) ? 2 : 0) + (s.type === 'abstract' ? 2 : 0) + (/\b(?:recruit|enrol|took part|participated|randomi|were included)\w*/i.test(s.text) ? 1 : 0);
 const worst = list => list.find(p => p.status === 'different') ?? list.find(p => p.status === 'not-stated') ?? list[0];
 const row = (key, part) => ({ key, claim: part?.claim ?? null, paper: null, status: part?.status ?? 'not-stated', why: '' });

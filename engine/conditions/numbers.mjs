@@ -4,11 +4,12 @@ const TENS = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety', ONES = 'on
 const NUM = String.raw`(?:\d{1,3}(?:[,\u2009\u00a0 ]\d{3})+(?!\d)|\d+(?:[.·]\d+)?|(?:${TENS})[- ](?:${ONES})|\b(?:${Object.keys(WORDS).join('|')})\b)`;
 const S = String.raw`[\s\u2009\u00a0\u200a\-–]*`;
 const UNITS = [
+  ['fertiliser rate', String.raw`(kg|g)${S}(?:N|P|K|P2O5|P₂O₅|K2O|K₂O|S|Zn|nitrogen|urea)${S}(?:\/|per|·|⋅|\s)?${S}(?:ha|hectare)(?:${S}(?:-1|−1|⁻¹|\^-1))?`, { kg: 1, g: .001 }],
   ['dose per kg', String.raw`(mg|g|µg|μg|ug|mcg|ng|IU|U)${S}(?:\/|per|·|\s)?${S}[kK]g(?:${S}(?:-1|−1|\^-1))?`, { mg: 1, g: 1000, 'µg': .001, 'μg': .001, ug: .001, mcg: .001, ng: 1e-6, IU: 1, U: 1 }],
   ['concentration', String.raw`(mg|g|µg|μg|ug|mcg|ng|pg)${S}(?:\/|per)${S}(ml|mL|l|L|dl|dL|liter|litre)\b`, null],
   ['molar concentration', String.raw`(nM|µM|μM|uM|mM|pM|M|nmol\/l|µmol\/l|μmol\/l|mmol\/l)\b`, { M: 1e6, mM: 1e3, 'µM': 1, 'μM': 1, uM: 1, nM: 1e-3, pM: 1e-6, 'mmol/l': 1e3, 'µmol/l': 1, 'μmol/l': 1, 'nmol/l': 1e-3 }],
   ['concentration in air', '(ppm|ppb)\\b', { ppm: 1, ppb: .001 }], ['radiation dose', '(Gy|cGy|mGy)\\b', { Gy: 1, cGy: .01, mGy: .001 }], ['light dose', String.raw`(mJ|J|kJ)${S}(?:\/|per)${S}cm`, { mJ: .001, J: 1, kJ: 1000 }],
-  ['temperature', String.raw`(°${S}C|°${S}F|degrees C\w*|℃)`, { C: 1 }], ['pressure', '(mmHg|kPa|MPa|GPa|bar)\\b', { mmHg: .133, kPa: 1, MPa: 1e3, GPa: 1e6, bar: 100 }],
+  ['temperature', String.raw`(°${S}C|°${S}F|degrees C\w*|degrees F\w*|℃|K\b(?!${S}[a-z]))`, { C: 1 }], ['pressure', '(mmHg|kPa|MPa|GPa|bar)\\b', { mmHg: .133, kPa: 1, MPa: 1e3, GPa: 1e6, bar: 100 }],
   ['dose', String.raw`(mg|µg|μg|ug|mcg|g|IU)\b(?!${S}(?:\/|per\b)${S}(?=[^\sd]))`, { mg: 1, g: 1000, 'µg': .001, 'μg': .001, ug: .001, mcg: .001, IU: 1 }],
   ['duration', String.raw`(seconds?|secs?|min(?:utes?)?|hours?|hrs?|h|days?|weeks?|wks?|months?|years?|yrs?)\b`, null],
   ['percent', '(%|per ?cent\\b|percent\\b)', { '%': 1 }],
@@ -28,7 +29,7 @@ export function quantities(text) {
     // ages are a description of the subjects, not a study duration
     if (dim === 'duration' && (/^[\s-]*(?:old|of age)\b/i.test(text.slice(b)) || /\b(?:aged?|ages|age of|older than|younger than)\s*(?:between |from |of |was |were )?$/i.test(text.slice(Math.max(0, a - 28), a)))) continue;
     taken.push([a, b]); const nums = [m[1], ...(m[2].match(new RegExp(NUM, 'gi')) || [])];
-    for (const n of nums) { const v = parseNum(n); if (Number.isFinite(v)) out.push({ dim, value: v * k, raw: v, unit: u, shown: `${n.trim()} ${text.slice(b - unitLen(m), b).trim()}`.replace(/ %/, '%'), dec: (n.split('.')[1] || '').length, a, b, text: m[0] }); }
+    for (const n of nums) { const v = parseNum(n), hot = dim === 'temperature'; if (hot && u === 'K' && (v < 200 || v > 2500)) continue; if (Number.isFinite(v)) out.push({ dim, value: !hot ? v * k : u === 'K' ? v - 273.15 : /F/.test(u) ? (v - 32) / 1.8 : v, raw: v, unit: u, shown: `${n.trim()} ${text.slice(b - unitLen(m), b).trim()}`.replace(/ %/, '%'), dec: (n.split('.')[1] || '').length, a, b, text: m[0] }); }
   }
   return out;
 }

@@ -92,8 +92,8 @@ export function agent(claim, own, all) {
 }
 
 // ---------- what was done, what was measured ----------
-const VERB = word("(?:(?:can|could|may|might|will|would|does|do|did|has|have|is|are|was|were)(?: not|n't)? )?(?:(?:significantly|really|actually|directly|always|never|also|greatly) )?(?:improv(?:es?|ed)|boost(?:s|ed)?|help(?:s|ed)?|increas(?:es?|ed)|rais(?:es?|ed)|reduc(?:es?|ed)|lower(?:s|ed)?|decreas(?:es?|ed)|cuts?|caus(?:es?|ed)|leads? to|led to|mak(?:es?)|made|prevent(?:s|ed)?|protect(?:s|ed)?|kill(?:s|ed)?|harm(?:s|ed)?|hurts?|damag(?:es?|ed)|affect(?:s|ed)?|impair(?:s|ed)?|slow(?:s|ed)?|speed(?:s|ed)? up|strengthen(?:s|ed)?|enhanc(?:es?|ed)|linked (?:to|with)|associated with|tied to|predict(?:s|ed)?|trigger(?:s|ed)?|treat(?:s|ed)?|cur(?:es?|ed)|beats?|outperform(?:s|ed)?|pass(?:es|ed)?|shrinks?|shrank|burn(?:s|ed)?|los(?:es?|t)|gain(?:s|ed)?|gets?|got|feels?|felt|sleeps?|slept|scor(?:es?|ed)|perform(?:s|ed)?|remember(?:s|ed)?|learn(?:s|ed)?|liv(?:es?|ed)|works?|worked|giv(?:es?)|gave|relie(?:ves?|ved)|eas(?:es?|ed)|ha(?:s|ve|d)|doubl(?:es?|ed)|tripl(?:es?|ed)|halv(?:es?|ed)|explain(?:s|ed)?|build(?:s)?|built|grew|grows?|answer(?:s|ed)?|need(?:s|ed)?|refus(?:es?|ed)|wip(?:es?|ed) out|(?:is|are|was|were) (?:\\w+ times |twice |half )?(?:as |more |less )likely(?: to)?|shows?(?: that)?|found(?: that)?)");
-const OPEN = /^(?:(?:just|only|simply|even|new study:|study:|scientists say|studies show(?: that)?|research shows(?: that)?|in fact,?)\s+|(?:for|in|among|with) [^,]{3,50},\s*)+/i;
+const VERB = word("(?:(?:can|could|may|might|will|would|does|do|did|has|have|is|are|was|were)(?: not|n't)? )?(?:(?:significantly|really|actually|directly|always|never|also|greatly) )?(?:improv(?:es?|ed)|boost(?:s|ed)?|help(?:s|ed)?|increas(?:es?|ed)|rais(?:es?|ed)|reduc(?:es?|ed)|lower(?:s|ed)?|decreas(?:es?|ed)|cuts?|caus(?:es?|ed)|leads? to|led to|mak(?:es?)|made|prevent(?:s|ed)?|protect(?:s|ed)?|kill(?:s|ed)?|harm(?:s|ed)?|hurts?|damag(?:es?|ed)|affect(?:s|ed)?|impair(?:s|ed)?|slow(?:s|ed)?|speed(?:s|ed)? up|strengthen(?:s|ed)?|enhanc(?:es?|ed)|linked (?:to|with)|associated with|tied to|predict(?:s|ed)?|trigger(?:s|ed)?|treat(?:s|ed)?|cur(?:es?|ed)|beats?|outperform(?:s|ed)?|pass(?:es|ed)?|shrinks?|shrank|burn(?:s|ed)?|los(?:es?|t)|gain(?:s|ed)?|gets?|got|feels?|felt|sleeps?|slept|scor(?:es?|ed)|perform(?:s|ed)?|remember(?:s|ed)?|learn(?:s|ed)?|liv(?:es?|ed)|works?|worked|giv(?:es?)|gave|relie(?:ves?|ved)|eas(?:es?|ed)|ha(?:s|ve|d)|doubl(?:es?|ed)|tripl(?:es?|ed)|halv(?:es?|ed)|explain(?:s|ed)?|build(?:s)?|built|grew|grows?|answer(?:s|ed)?|need(?:s|ed)?|refus(?:es?|ed)|wip(?:es?|ed) out|(?:is|are|was|were) (?:\\w+ times |twice |half )?(?:as |more |less )likely(?: to)?|remov(?:es?|ed)|reach(?:es|ed)|achiev(?:es?|ed)|(?:ad|ab)sorb(?:s|ed)?|degrad(?:es?|ed)|classif(?:y|ies|ied)|produc(?:es?|ed)|generat(?:es?|ed)|emit(?:s|ted)?|averaged|resist(?:s|ed)?|withst(?:ands?|ood)|becomes?|became|flew|shows?(?: that)?|found(?: that)?)");
+const OPEN = /^(?:(?:just|only|simply|even|new study:|study:|scientists say|studies show(?: that)?|research shows(?: that)?|in fact,?)\s+|(?:for|in|among|with|on|at|under|across|since|from|between) [^,]{3,50},\s*)+/i;
 
 export function parse(claim) {
   // "A review found that ..." reports the claim; the claim itself starts after it.
@@ -117,13 +117,17 @@ export function parse(claim) {
 const about = (list, own) => list.map(o => ({ o, s: own.filter(s => o.rx.test(s.text)) })).filter(x => x.s.length).sort((a, b) => b.s.length - a.s.length);
 const TESTED = /\b(?:measur\w+|assess\w+|test(?:s|ed)?|record\w*|evaluat\w+|scor\w+|outcome|questionnaire|scale|task|found|showed?|significant\w*|increas\w+|decreas\w+|reduc\w+|improv\w+|higher|lower|difference|effect|compared|p ?[<=])\b/i;
 
+// One of these is a part of the other, so a paper on one is no proof that the other was not tested.
+const PART_OF = { memory: 'thinking', attention: 'thinking', intelligence: 'thinking', 'reaction time': 'thinking', 'test scores': 'grades', fat: 'weight' };
+const kin = (a, b) => PART_OF[a] === b || PART_OF[b] === a;
 export function outcome(parsed, own, all) {
   const first = parsed.outcomes[0]; if (!first) return null;
-  const lines = own.filter(s => first.rx.test(s.text) && TESTED.test(s.text) && s.type !== 'conclusion');
+  // "Body-weight change" is a test of weight, so a hyphen in front of the word does not hide it.
+  const rx = new RegExp(first.rx.source.replace('(?<![\\w-])', '(?<!\\w)'), first.rx.flags), lines = own.filter(s => rx.test(s.text) && TESTED.test(s.text) && s.type !== 'conclusion');
   if (lines.some(s => s.type === 'abstract') || lines.length >= 2) return { claim: first.claim, status: 'same', lines, rx: first.rx };
   const main = about(outcomes.filter(o => o.key !== first.key), own.filter(s => s.type === 'abstract' || s.type === 'results' || s.type === 'methods'))[0];
-  const never = own.filter(s => first.rx.test(s.text) && TESTED.test(s.text)).length === 0;
-  if (never && main?.s.length >= 4) return { claim: first.claim, status: 'different', lines: main.s, label: main.o.key, rx: main.o.rx, strong: !all.some(s => first.rx.test(s.text)) };
+  const never = own.filter(s => rx.test(s.text) && TESTED.test(s.text)).length === 0;
+  if (never && main?.s.length >= 4 && !kin(first.key, main.o.key)) return { claim: first.claim, status: 'different', lines: main.s, label: main.o.key, rx: main.o.rx, strong: !all.some(s => first.rx.test(s.text)) };
   return { claim: first.claim, status: 'not-stated', lines };
 }
 
@@ -137,7 +141,7 @@ export function exposure(parsed, claim, own, all) {
     return { claim: first.claim, status: 'not-stated', lines };
   }
   // No everyday word fits: use the words in front of the verb.
-  const text = parsed.before.text.replace(/\s+(?:for|after|during|before|at|on|every|within|in|from|over)\s.*$/i, '').replace(/\s+$/, ''), stems = terms(text); if (!stems.length || PART.test(text) && stems.length < 3) return null;
+  const text = parsed.before.text.replace(/\s+(?:for|after|during|before|at|on|every|within|in|from|over)\s.*$/i, '').replace(/\s+$/, ''), stems = terms(text.replace(/\d[\d.,]*\s*(?:%|°?[A-Za-zµμ]{1,3}(?: ?[A-Z]\w{0,3})?(?:\/\w+)?(?![\w-]))?/g, ' ')); if (!stems.length || PART.test(text) && stems.length < 3) return null;
   const lines = own.map(s => ({ s, n: stems.filter(t => terms(s.text).includes(t)).length })).filter(x => x.n >= Math.max(1, Math.ceil(stems.length * 0.6))).sort((a, b) => b.n - a.n).map(x => x.s);
   return { claim: { start: parsed.before.start, end: parsed.before.start + text.length, text }, status: lines.length ? 'same' : 'not-stated', lines };
 }
@@ -197,7 +201,7 @@ function turns(text) {
 }
 /** Finds a sentence of the study that says nearly the same as the claim, but with the opposite direction word at the same place. */
 export function reversed(claim, own) {
-  const mine = turns(claim); if (!mine.length) return null;
+  const mine = turns(claim.replace(/\([^()]*\)/g, ' ')); if (!mine.length) return null; // words in brackets are an aside
   const keys = terms(claim.replace(/[\p{L}-]+/gu, w => turnOf(w) ? ' ' : w)); if (keys.length < 3) return null;
   const agree = new Set(), against = [];
   for (const s of own) {

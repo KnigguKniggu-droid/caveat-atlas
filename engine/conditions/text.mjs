@@ -1,5 +1,5 @@
 // Sentence splitting by offset, so every quote is source.slice(a, b).
-const ABBR = /(?:\b(?:et al|i\.e|e\.g|cf|vs|approx|Figs?|Eqs?|Refs?|Dr|Prof|Mr|Mrs|Ms|St|No|Nos|spp|sp|subsp|var|ca|Co|Ltd|Inc|Corp|resp|Sect|Tab|Vol|pp|[A-Z])|\bi\.p|\bs\.c|\bi\.v|\bp\.o)\.$/;
+const ABBR = /(?:\b(?:et al|i\.e|e\.g|cf|vs|approx|Figs?|Eqs?|Refs?|Dr|Prof|Mr|Mrs|Ms|St|No|Nos|spp|sp|subsp|var|ca|Co|Ltd|Inc|Corp|resp|Sect|Tab|Vol|pp|(?<!\d\s?|°\s?)[A-Z])|\bi\.p|\bs\.c|\bi\.v|\bp\.o)\.$/;
 export function splitSentences(src) {
   const out = []; let a = 0;
   const push = b => { let s = a, e = b; while (s < e && /\s/.test(src[s])) s++; while (e > s && /\s/.test(src[e - 1])) e--; if (e - s > 2) out.push({ a: s, b: e, text: src.slice(s, e) }); a = b; };

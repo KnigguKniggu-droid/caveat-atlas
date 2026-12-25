@@ -10,12 +10,21 @@ const cache = new Map<string, FoundPapers>(); // lives as long as this server in
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const fail = (status: number, code: string, message: string) => Response.json({ ok: false, code, message, retryable: status === 503 }, { status, headers: HEADERS });
 
+/** Crossref holds the title and the DOI of nearly every journal article. It answers "which DOI has this title", nothing more. */
+async function titles(title: string) {
+  const query = new URLSearchParams({ rows: '5', select: 'DOI,title', 'query.bibliographic': title });
+  const answer = await fetch(`https://api.crossref.org/works?${query}`, { headers: { 'User-Agent': 'caveat-atlas/1.0' }, signal: AbortSignal.timeout(8_000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const items: { DOI?: string; title?: string[] }[] = Array.isArray(answer?.message?.items) ? answer.message.items : [];
+  return items.flatMap(x => (typeof x.DOI === 'string' && typeof x.title?.[0] === 'string' ? [{ title: x.title[0].replace(/<[^>]+>/g, ''), doi: x.DOI }] : []));
+}
+
 export async function POST(request: Request): Promise<Response> {
   if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) return fail(415, 'bad_input', 'Send the claim as JSON.');
   const raw = await request.text();
   if (raw.length > 4_000) return fail(413, 'too_long', 'Shorten the claim to one sentence.');
-  let claim: unknown;
-  try { claim = JSON.parse(raw)?.claim; } catch { return fail(400, 'bad_input', 'Send the claim as JSON.'); }
+  let claim: unknown, title: unknown;
+  try { ({ claim, title } = JSON.parse(raw) ?? {}); } catch { return fail(400, 'bad_input', 'Send the claim as JSON.'); }
+  if (typeof title === 'string') return title.trim().length < 15 || title.length > 400 ? fail(400, 'bad_input', 'Send the whole title.') : Response.json({ ok: true, candidates: await titles(title.trim()) }, { headers: HEADERS });
   const text = typeof claim === 'string' ? claim.replace(/\s+/g, ' ').trim() : '';
   if (text.length > 600) return fail(413, 'too_long', 'Shorten the claim to one sentence.');
   if (claimWords(text).length < 2) return fail(400, 'too_short', 'Write the claim as a full sentence, so there is something to search for.');

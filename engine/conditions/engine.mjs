@@ -7,7 +7,7 @@ import { quantities, near, plainNumbers } from './numbers.mjs';
 const R = (s, f = 'gi') => new RegExp(`(?<![\\w-])(?:${s})(?![\\w])`, f);
 const has = (s, t) => R(s, 'i').test(t);
 const ORG = Object.entries(L.ORGANISMS).map(([k, s]) => [k, R(s, /[A-Z]/.test(s) && k === 'E. coli' ? 'g' : 'gi')]);
-const REAGENT = /^[\s-]*(?:anti|monoclonal|polyclonal|serum|sera|antibod|IgG|albumin|insulin|collagen|secondary|HRP|fibroblast growth|pox|bite|hepatitis|flu\b|meat|milk|diet|chow)/i;
+const REAGENT = /^[\s-]*(?:anti|monoclonal|polyclonal|serum|sera|antibod|IgG|albumin|insulin|collagen|secondary|HRP|fibroblast growth|pox|bite|hepatitis|flu\b|meat|milk|diet|chow|husks?\b|straw\b|bran\b|starch|flour|oil\b|stover|fib(?:er|re)s?\b|residues?\b|cobs?\b|juice|extract)/i;
 const HUM = R(L.HUMAN), LINES = new RegExp(`(?<![\\w-])(?:${L.CELL_LINES})(?![\\w])`, 'g');
 const V = String.raw`(?:were|was)\s+(?:\w+ly\s+)?`;
 const STRONG = {
@@ -19,8 +19,10 @@ const ANIMAL_CUE = new RegExp(String.raw`\b${V}(?:purchased|obtained|housed|main
 const subjects = t => ORG.flatMap(([k, rx]) => [...t.matchAll(rx)].filter(m => !REAGENT.test(t.slice(m.index + m[0].length)) && !/^\s+(?:[\w-]+\s+){0,2}(?:cells?|fibroblasts?|\w+cytes?|cell lines?)\b/i.test(t.slice(m.index + m[0].length)) && !/(?:anti-|goat anti |rabbit anti |fetal |foetal )$/i.test(t.slice(0, m.index))).map(m => ({ k, at: m.index, word: m[0] })));
 const cellTalk = t => /\b(?:cell lines?|in vitro|cultured (?:human |mouse |rat )?\w* ?cells?|cells? cultures?|myoblasts?|fibroblasts?|\w+ cells)\b/i.test(t);
 
+/** "Eating chicken" and "butterfly optimization" do not say which animal was studied. */
+const EATEN = /\b(?:eat(?:s|ing|en)?|ate|consum(?:e|es|ed|ing|ption of)|intake of|drink(?:s|ing)?|(?:rich|high|low) in)\s+(?:[\w-]+,? (?:and |or )?){0,3}$/i, NAMESAKE = /^\s+(?:optimi[sz]ation|optimi[sz]er|algorithms?|swarm|colony (?:optimi[sz]ation|algorithm)|effect|valves?|stroke)\b/i;
 function claimWho(c) {
-  const lines = [...new Set((c.match(LINES) || []))], org = [...new Set(subjects(c).map(s => s.k))], inOrg = /\b(?:in|of|from)\s+(?:\w+[\s-]){0,3}$/i;
+  const lines = [...new Set((c.match(LINES) || []))], org = [...new Set(subjects(c).filter(s => !EATEN.test(c.slice(0, s.at)) && !NAMESAKE.test(c.slice(s.at + s.word.length))).map(s => s.k))], inOrg = /\b(?:in|of|from)\s+(?:\w+[\s-]){0,3}$/i;
   const h = [...c.matchAll(HUM)].filter(m => !/^human$/i.test(m[0]) || !/^\s+\w*\s*(?:\w+\s+){0,3}cells?\b/i.test(c.slice(m.index + m[0].length))).map(m => ({ at: m.index, word: m[0] }));
   const human = h.filter(m => !/^humans?$/i.test(m.word) || /^humans$/i.test(m.word) || !/^\s+\w+/.test(c.slice(m.at + m.word.length)));
   const cell = lines.length > 0 || cellTalk(c);
@@ -51,6 +53,7 @@ const D = (claim, paper, cands, why) => ({ status: 'different', claim, paper, ca
 const NS = (claim, side, why) => ({ status: 'not_stated', claim, side, cands: [], why });
 const LEVEL = { human: 'people', cell: 'cells in a dish' };
 
+const GROWN = /\b(?:seeds?|seedlings?|cultivars?|landraces?|varieties|variety|accessions?|genotypes?|sow(?:n|ing)|planted|grown|harvest\w*|inoculated|plants?|spikes?|fields?|plots?|lines|germplasm|breeding|crops?|leaves|roots?|shoots?)\b/i;
 function who(c, W, P, S) {
   const orgN = Object.fromEntries(Object.entries(P.org).map(([k, v]) => [k, uniq(v).length])), animals = Object.entries(orgN).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]), hN = uniq(P.human).length, cN = uniq(P.cell).length;
   const main = () => { const a = animals[0]; if (cN >= 5 && cN > hN && (!a || a[1] < .5 * cN)) return { name: LEVEL.cell, c: P.cell }; if (a && a[1] >= 2 && (a[1] >= hN || hN < 2)) return { name: a[0], c: P.org[a[0]] }; if (cN >= 3 && cN > hN) return { name: LEVEL.cell, c: P.cell }; if (hN >= 2) return { name: LEVEL.human, c: P.human }; if (cN >= 3) return { name: LEVEL.cell, c: P.cell }; return null; };
@@ -62,10 +65,13 @@ function who(c, W, P, S) {
   }
   // 2. animals and plants as whole organisms
   const orgs = W.living.length ? W.living : W.cell ? [] : W.org;
-  if (orgs.length && !W.human.length) {
+  // A crop word in a claim about food is not the thing studied. Crops count only when the study grows plants.
+  const crop = L.PLANTS.has(orgs[0]), grown = uniq(Object.entries(P.orgAll).filter(([q]) => L.PLANTS.has(q)).flatMap(([, v]) => v).filter(x => !x.s.prior && GROWN.test(x.s.text))).length >= 3;
+  if (orgs.length && !W.human.length && (!crop || grown)) {
     const k = orgs[0], top = animals[0], got = uniq(P.org[k] || []), body = got.filter(x => x.s.own && x.s.pos > .1), own = top && top[0] !== k && got.length < .15 * top[1] || !body.length && got.length < 2 ? [] : got; if (own.length) return SAME(k, k, P.org[k], 'same organism');
-    const m = main(), seen = uniq((P.orgAll[k] || []).filter(x => x.s.weight >= 1 && x.s.own)).length, mainN = m ? uniq(m.c).length : 0; if (m && m.name !== k && (seen <= 1 || seen < .15 * mainN) && !(L.RODENTS.has(k) && /rodent/i.test(c))) return D(k, m.name, m.c, 'other organism');
-    const pl = L.PLANTS.has(k) && Object.entries(P.orgAll).filter(([q]) => L.PLANTS.has(q)).sort((a, b) => b[1].length - a[1].length)[0]; if (pl && seen <= 1 && uniq(pl[1]).length >= 5) return D(k, pl[0], pl[1], 'other plant');
+    const m = main(), seen = uniq((P.orgAll[k] || []).filter(x => x.s.weight >= 1 && x.s.own)).length, mainN = m ? uniq(m.c).length : 0; if (m && m.name !== k && !crop && (seen <= 1 || seen < .15 * mainN) && !(L.RODENTS.has(k) && /rodent/i.test(c))) return D(k, m.name, m.c, 'other organism');
+    const crops = crop ? Object.entries(P.orgAll).filter(([q]) => L.PLANTS.has(q)).map(([q, v]) => [q, uniq(v.filter(x => !x.s.prior && GROWN.test(x.s.text)))]).sort((a, b) => b[1].length - a[1].length) : []; if (crops[0]?.[0] === k && crops[0][1].length >= 3) return SAME(k, k, crops[0][1], 'same crop');
+    const pl = L.PLANTS.has(k) && Object.entries(P.orgAll).filter(([q]) => q !== k && L.PLANTS.has(q)).sort((a, b) => b[1].length - a[1].length)[0]; if (pl && seen <= 1 && uniq(pl[1]).length >= 5) return D(k, pl[0], pl[1], 'other plant');
     const topAll = Math.max(...Object.values(P.orgAll).map(v => uniq(v).length), 0); return P.orgAll[k] && uniq(P.orgAll[k].filter(x => x.s.own && x.s.pos > .1)).length >= 3 && uniq(P.orgAll[k]).length >= .4 * topAll ? SAME(k, k, P.orgAll[k], 'organism named often') : NS(k, 'paper', 'organism not clear');
   }
   // 3. people
@@ -102,15 +108,17 @@ function siteCheck(W, P) {
 
 // Short names the paper defines, such as "L-carnitine (CAR)", so doses next to the short name count.
 function aliases(src, tt) { const out = new Set(); for (const m of src.matchAll(/([A-Za-z][\w-]*(?: [\w-]+){0,4}) ?\(([A-Z][A-Za-z0-9-]{1,9})\)/g)) if (terms(m[1]).some(x => tt.includes(x))) out.add(m[2]); return [...out]; }
-const DOSE_DIMS = new Set(['dose per kg', 'concentration', 'molar concentration', 'concentration in air', 'radiation dose', 'light dose', 'temperature', 'pressure', 'dose']);
+const DOSE_DIMS = new Set(['fertiliser rate', 'dose per kg', 'concentration', 'molar concentration', 'concentration in air', 'radiation dose', 'light dose', 'temperature', 'pressure', 'dose']);
 const TREAT = /\b(?:treat|administ|inject|expos|given|receiv|fed|feed|incubat|dos(?:e|ing)|suppl|gavage|follow|for\b|after\b|during\b|over\b|period|random)/i;
+/** The amounts a paper names most often come first. */
+const common = list => { const n = new Map(); for (const p of list) n.set(p.shown, (n.get(p.shown) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]).join(', '); };
 const VENDOR = /\((?:[^()]*\b(?:Inc|Ltd|Co|Corp|GmbH|Sigma|Invitrogen|Laborator\w+|Biotech\w*|CA|MA|MO|NY|USA|UK|Germany|Japan)\b[^()]*)\)/g;
 function setting(c, src, S, tt, al) {
   const rows = [], q = quantities(c).filter(x => x.dim !== 'percent' && !isOutcomeTime(c, x)), rel = s => al.some(a => s.text.includes(a)) || terms(s.text).some(x => tt.includes(x)), pq = S.filter(s => s.weight >= .3 && !s.table).flatMap(s => quantities(s.text).map(x => ({ ...x, s, at: x.a, rel: rel(s) })));
   for (const x of q) {
     if (DOSE_DIMS.has(x.dim)) {
-      const same = pq.filter(p => p.dim === x.dim && near(p.value, x.value, .02) && !p.s.prior), near1 = same.filter(p => p.rel || S[p.s.i - 1] && rel(S[p.s.i - 1]) || S[p.s.i + 1] && rel(S[p.s.i + 1]));
-      if (near1.length) rows.push(SAME(x.shown, x.shown, near1.sort((a, b) => b.rel - a.rel), x.dim)); else { const o = pq.filter(p => p.dim === x.dim && p.rel && !p.s.prior && p.s.own); if (o.length && !same.length) rows.push({ ...D(x.shown, [...new Set(o.map(p => p.shown))].slice(0, 4).join(', '), o, x.dim), kind: x.dim }); else rows.push(NS(x.shown, 'paper', x.dim + ' not found')); }
+      const close = p => near(p.value, x.value, .02) || (x.dim === 'temperature' && Math.abs(p.value - x.value) <= 1), same = pq.filter(p => p.dim === x.dim && close(p) && !p.s.prior), near1 = same.filter(p => p.rel || S[p.s.i - 1] && rel(S[p.s.i - 1]) || S[p.s.i + 1] && rel(S[p.s.i + 1]));
+      if (near1.length) rows.push(SAME(x.shown, x.shown, near1.sort((a, b) => b.rel - a.rel), x.dim)); else { const o = pq.filter(p => p.dim === x.dim && !p.s.prior && (x.dim === 'fertiliser rate' || (p.rel && p.s.own))); if (o.length && !same.length) rows.push({ ...D(x.shown, common(o), o, x.dim), kind: x.dim }); else rows.push(NS(x.shown, 'paper', x.dim + ' not found')); }
     } else if (x.dim === 'duration') {
       const same = pq.filter(p => p.dim === 'duration' && near(p.value, x.value, .035) && !p.s.prior && (p.s.own || p.rel && p.s.pos > .1)); if (same.length) { rows.push(SAME(x.shown, same[0].shown, same.sort((a, b) => b.rel - a.rel || TREAT.test(b.s.text) - TREAT.test(a.s.text)), 'duration')); continue; }
       const lo = x.value >= 1 ? .99 : 0, hi = x.value >= 1 ? Infinity : 3, o = pq.filter(p => p.dim === 'duration' && p.value >= lo && p.value <= hi && p.rel && p.s.own && !p.s.prior && TREAT.test(p.s.text)); if (o.length >= 1) rows.push(D(x.shown, [...new Set(o.map(p => p.shown))].slice(0, 4).join(', '), o, 'duration')); else rows.push(NS(x.shown, 'paper', 'duration not found'));
@@ -123,7 +131,7 @@ function setting(c, src, S, tt, al) {
     if (n >= 5) { if (hit.length) rows.push(SAME(`${n} ${sm[2]}`, `${n}`, hit, 'sample size')); else { const o = S.filter(s => s.own && !s.prior && !s.table).flatMap(s => [...s.text.matchAll(new RegExp(`(?<![\\w.])(\\d[\\d ,]*\\d|\\d+)\\s*(?:\\([\\d.]+ ?%\\)\\s*)?(?:[\\w-]+\\s+){0,3}?(?:could be |were )?(?:${NOUN}|included|enrolled|randomi[sz]ed)\\b`, 'gi'))].filter(m => /\b(?:total|enrolled|included|recruited|randomi[sz]ed|consecutive|registered|underwent|participated|contacted|respond)/i.test(s.text) && +m[1].replace(/[, ]/g, '') >= 5 && !(+m[1] > 1900 && +m[1] < 2030)).map(m => ({ s, at: m.index, shown: m[1].trim() }))); if (o.length) rows.push(D(`${n} ${sm[2]}`, [...new Set(o.map(x => x.shown))].slice(0, 3).join(', '), o, 'sample size')); else rows.push(NS(`${n} ${sm[2]}`, 'paper', 'sample size not found')); } }
   }
   // country
-  for (const [k, rx] of Object.entries(L.COUNTRIES)) if (new RegExp(`(?<![\\w-])(?:${rx})(?![\\w])(?! (?:tail|meat|breast|ink|hamster|cabbage))`).test(c)) {
+  for (const [k, rx] of Object.entries(L.COUNTRIES)) if (new RegExp(`(?<![\\w-])(?:${rx})(?![\\w])${L.NOT_PLACE}`).test(c)) {
     const find = r => S.filter(s => !s.prior || s.own).flatMap(s => { const t = s.text.replace(VENDOR, m => ' '.repeat(m.length)); const m = new RegExp(`(?<![\\w-])(?:${r})(?![\\w])`).exec(t); return m ? [{ s, at: m.index }] : []; });
     const hit = find(rx).filter(x => !/, [A-Z]{2}, (?:USA|U\.S)|\bversion\b|\bsoftware\b|\bInstitute, /.test(x.s.text)); if (hit.length) { rows.push(SAME(k, k, hit, 'place')); continue; }
     const place = /\b(?:hospitals?|clinics?|schools?|universit\w+|population|region|district|count(?:y|ies)|province|residents|national|recruited|conducted|study|centres?|centers?|patients|women|children|parents)\b/i, all = Object.entries(L.COUNTRIES).filter(([q]) => q !== k).map(([q, r]) => [q, find(r).filter(x => place.test(x.s.text))]).sort((a, b) => b[1].length - a[1].length)[0];

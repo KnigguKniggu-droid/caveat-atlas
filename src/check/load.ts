@@ -1,6 +1,5 @@
 import type { Paper, Section } from './types';
 import { findId, isPasted, isTitle, pastedPaper } from './pasted';
-import type { FoundPapers } from './find';
 
 type Reply =
   | { ok: false; message: string }
@@ -14,9 +13,12 @@ type Reply =
 const plain = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Looks up a pasted title. Only an equal title counts, so the reader never gets a similar paper by mistake. */
 async function byTitle(title: string, signal?: AbortSignal): Promise<string> {
-  const response = await fetch('/api/search', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ claim: title.trim() }), signal }).catch(error => { if (signal?.aborted) throw error; return null; });
-  const found = await response?.json().catch(() => null) as FoundPapers | null, want = plain(title);
-  const hit = found?.candidates?.find(c => { const t = plain(c.title); return t === want || (want.length > 40 && t.startsWith(want)); });
+  const want = plain(title), ask = async (body: object) => {
+    const response = await fetch('/api/search', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }).catch(error => { if (signal?.aborted) throw error; return null; });
+    const found = await response?.json().catch(() => null) as { candidates?: { title: string; doi?: string | null; pmcid?: string | null }[] } | null;
+    return found?.candidates?.find(c => { const t = plain(c.title); return t === want || (want.length > 40 && t.startsWith(want)); });
+  };
+  const hit = await ask({ title: title.trim() }) ?? await ask({ claim: title.trim() });
   if (!hit?.doi && !hit?.pmcid) throw new Error('We found no paper with exactly this title. Paste its DOI, or at least two sentences of its text.');
   return hit.doi ?? hit.pmcid!;
 }
