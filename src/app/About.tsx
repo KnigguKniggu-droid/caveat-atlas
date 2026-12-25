@@ -32,7 +32,9 @@ export function About() {
           <div>
             <p>We froze the engine, then ran it once on 36 new claims about 12 open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
             <p>An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong, used that set for practice from then on, and wrote the set above for the final test.</p>
+            <p>Every day a GitHub job also tests it on random new papers that nobody picks. Each paper&rsquo;s own finding is the answer key. On December 25, 2026 it read 60 papers and called none of their own findings Different. When we reversed a finding, it warned 10 of 11 times. When we swapped the people, it said Same 0 of 12 times. <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">See the daily runs</a>. These claims use the paper&rsquo;s own words, so they are easier than real ones.</p>
             <p>We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never says a paper contradicts a claim.</p>
+            <p>Then we trained our own small model to say whether a paper backs a claim. On 125 new claims, written by an AI assistant, it answered 50 and was right 48 times. But it backed 15 of 30 claims that had one wrong detail, so we left it out.</p>
             <p>Our image model names the kind of figure. On 656 panels from 263 papers it never saw, it named 384 and was right 365 times. We hid one kind, scatter plots, after seeing this test, so the number is slightly optimistic. It stays silent on the rest.</p>
             <h3>Two mistakes it still makes</h3>
             <p>Claim: mice improved &ldquo;after just three days&rdquo; with toys and a wheel. It says Same, because the paper gives the mice &ldquo;3 days of habituation&rdquo;. That was a different step of the study.</p>
@@ -62,7 +64,7 @@ export function About() {
           </div>
         </div>
         <h3>Your data</h3>
-        <p className="wide">The AI runs in your browser. When you check one paper, or a draft, your words and any pasted text stay on your device; our server receives only the DOI or PMC number and asks the open databases for the paper. When you press &ldquo;Find papers for this claim&rdquo;, the claim goes through our server to Europe PMC and OpenAlex. Our host may log requests and IP addresses. We have no accounts, no analytics and no database. A link you copy contains your claim.</p>
+        <p className="wide">The AI runs in your browser. When you check one paper, or a draft, your words and any pasted text stay on your device; our server receives only the DOI or PMC number, or the title of a reference that has no DOI, and asks the open databases for the paper. When you press &ldquo;Find papers for this claim&rdquo;, the claim goes through our server to Europe PMC and OpenAlex. Our host may log requests and IP addresses. We have no accounts, no analytics and no database. A link you copy contains your claim.</p>
       </section>
 
       <footer className="about credits" id="credits" aria-labelledby="credits-title">
@@ -72,7 +74,7 @@ export function About() {
             <h3>What is new</h3>
             <p>Caveat Atlas began as our entry to the STEM2Connect AI Hackathon, where it won Gold Tier. That version showed saved examples. For SLAY HACKS we wrote a new app: the live check, the condition engine, the paper service, the comparison table, the draft check, the graph reader with its image model, and this screen. We kept the name and the idea. AI coding assistants wrote much of the code under our direction.</p>
             <h3>Papers and data</h3>
-            <p>PubMed Central open data, NCBI BioC, <a href="https://europepmc.org">Europe PMC</a> and <a href="https://openalex.org">OpenAlex</a>. Each paper keeps its own licence, shown above its text. SciFact, by the Allen Institute for AI, was used for testing only.</p>
+            <p>PubMed Central open data, NCBI BioC, <a href="https://europepmc.org">Europe PMC</a> and <a href="https://openalex.org">OpenAlex</a>. Crossref finds the DOI for a title. Each paper keeps its own licence, shown above its text. SciFact, by the Allen Institute for AI, was used for testing only.</p>
           </div>
           <div>
             <h3>AI models</h3>

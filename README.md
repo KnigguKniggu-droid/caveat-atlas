@@ -34,7 +34,8 @@ The app never says that a claim is true or false. You can also:
 - copy a short caveat to put after the claim. A fixed template builds it from exact quotes.
 - copy a link that opens the same claim and paper.
 - search for papers about the claim and compare up to five of them.
-- check a whole draft: paste a paragraph with its DOIs, and each cited sentence is checked against its own paper.
+- check a whole draft: paste a paragraph with its DOIs, a reference list or BibTeX, and each cited sentence is checked against its own paper.
+- drag a bookmark to your browser. It opens the app with the sentence you selected on any web page.
 - open the figures of an open-access paper and compare how tall two bars look with the numbers on the axis. A small image model that we trained names the kind of figure and says what to check in it.
 
 ## Run it
@@ -58,6 +59,7 @@ The first `npm run dev` downloads two AI models (110 MB) from Hugging Face and c
 | `npm test` | Runs the unit tests. They need no models and no internet |
 | `npm run check` | Checks the TypeScript types |
 | `npm run models` | Downloads or repairs the model files |
+| `npm run fresh` | Tests the checker on random new papers |
 | `npm run engine` | Rebuilds the browser worker after a change in `engine/` |
 
 `OPENALEX_API_KEY` is optional. It raises the daily limit of the paper search.
@@ -94,7 +96,7 @@ The first `npm run dev` downloads two AI models (110 MB) from Hugging Face and c
 | `src/app/api/` | The server routes that fetch papers and figures, and search |
 | `tests/` | Unit tests |
 
-**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
+**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number, or the title of a reference that has no DOI. It asks Crossref for that DOI. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
 
 ## How often is it right?
 
@@ -119,6 +121,18 @@ After that run we changed which sentence the app quotes for some rows, and we ad
 An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong and used that set for practice from then on.
 
 We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never says that a paper contradicts a claim.
+
+**Random new papers, every day.** A GitHub job picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. On December 25, 2026 it read 60 papers ([run](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51824328393)):
+
+| Test | Right |
+| --- | --- |
+| The paper's own finding is not called Different | 60 of 60 |
+| The paper's own finding is not called backwards | 60 of 60 |
+| The direction is reversed, and the app warns | 10 of 11 |
+| The people or animals are swapped, and the app does not say Same | 12 of 12 |
+| The claim goes to the wrong paper, and at most one condition says Same | 58 of 59 |
+
+This test is easier than real claims, because each claim uses the paper's own words. Its first run caught 0 of 6 reversed claims, so we wrote a rule for them. Run it yourself: `npm run fresh`.
 
 **The figure model.** We trained a small image model (MobileNetV4, 5 MB) to name ten kinds of figure. On 656 panels from 263 papers that it never saw, it named 384 and was right 365 times. It said "not sure" for the rest. We hid scatter plots after this test, because that name was right only 26 of 33 times, so 365 of 384 is slightly optimistic. An AI assistant labelled the panels.
 
