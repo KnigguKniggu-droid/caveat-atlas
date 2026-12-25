@@ -66,6 +66,11 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       const step = await tab.ev(focusStep);
       if (step === 'again') break;
       if (step === 'out') out++;
+      // A box may still be scrolling to the control. Look again before calling it hidden.
+      if (await tab.ev(() => window.__audit.hidden.length > (window.__audit.known ??= 0))) {
+        await sleep(600);
+        await tab.ev(() => { const m = window.__audit, el = document.activeElement, r = el.getClientRects()[0]; if (r && r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) m.hidden.pop(); m.known = m.hidden.length; });
+      }
     }
     const r = await tab.ev(focusReport);
     check('keyboard', `Tab reaches every control at ${at}`, r.total > 0 && !r.missed.length, r.missed.length ? r.missed : `${r.total} controls`);
@@ -89,10 +94,14 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       await tab.press(p.x, p.y);
     };
     const pick = async i => {
-      const p = await tab.ev(n => { const b = document.querySelectorAll('.examples button')[n]; if (!b || b.disabled) return null; b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
-      if (!p) throw new Error(`Example ${i + 1} cannot be pressed.`);
-      await tab.press(p.x, p.y);
-      await tab.until(n => document.querySelectorAll('.examples button')[n]?.ariaPressed === 'true' && document.querySelector('main').dataset.phase === 'done', 5000, i);
+      // The page may still be scrolling after the step before. A press that misses the button is tried once more.
+      for (let tries = 0; tries < 2; tries++) {
+        const p = await tab.ev(n => { const b = document.querySelectorAll('.examples button')[n]; if (!b || b.disabled) return null; b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
+        if (!p) throw new Error(`Example ${i + 1} cannot be pressed.`);
+        await tab.press(p.x, p.y);
+        if (await tab.until(n => document.querySelectorAll('.examples button')[n]?.ariaPressed === 'true' && document.querySelector('main').dataset.phase === 'done', 5000, i)) return;
+      }
+      throw new Error(`Example ${i + 1} did not open after two presses.`);
     };
     const run = async (ms = liveMs) => {
       await press('.go');
