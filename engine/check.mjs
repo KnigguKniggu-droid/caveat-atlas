@@ -5,7 +5,7 @@ import * as L from './conditions/lexicon.mjs';
 import { acidity, count, country, crowd, figure, kind, measured, trim, unseen, when } from './fields.mjs';
 import { findClosest } from './closest.mjs';
 import CLOSEST from './closest.weights.json' with { type: 'json' };
-import { agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll } from './reader.mjs';
+import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const YOU = /\b(?:(?:cells|neurons|bacteria) in your \w+|[Yy]our (?:eyes|brain|heart|body|gut|skin|bones|muscles|lungs|teeth|liver|joints|blood|life|risk|memory|grades)|[Yy]ou)\b/;
@@ -15,10 +15,10 @@ const SOMEONE = new RegExp(`(?<![\\w-])(?:${L.HUMAN}|males?|females?|graders?|mi
 export function ownText(sections) {
   const prose = sections.filter(s => s.kind !== 'table' && s.kind !== 'figure'), typed = prose.some(s => s.type === 'methods') || prose.some(s => s.type === 'results');
   const short = prose.reduce((n, s) => n + s.sentences.length, 0) < 45, used = typed ? prose.filter(s => s.type !== 'intro' && s.type !== 'discussion') : prose;
-  const read = (list, sink) => { let text = ''; for (const section of list) { if (section.title) text += `\n## ${section.title}\n\n`; for (const s of section.sentences) { sink.push({ a: text.length, b: text.length + s.text.length, id: s.id, text: s.text, section: section.title, type: typed ? section.type : short ? 'abstract' : 'methods' }); text += s.text + ' '; } text += '\n'; } return text; };
+  const read = (list, sink) => { let text = ''; for (const section of list) { if (section.title) text += `\n## ${section.title}\n\n`; for (const s of section.sentences) { sink.push({ a: text.length, b: text.length + s.text.length, id: s.id, text: s.text, section: section.title, type: typed || section.type === 'abstract' ? section.type : short ? 'abstract' : 'methods' }); text += s.text + ' '; } text += '\n'; } return text; };
   const at = [], all = [], text = read(used, at); read(prose, all);
   const marks = annotate(text); let i = 0;
-  for (const s of at) { while (i < marks.length - 1 && marks[i].b <= s.a) i++; s.prior = !!marks[i]?.prior; }
+  for (const s of at) { while (i < marks.length - 1 && marks[i].b <= s.a) i++; s.prior = !!marks[i]?.prior && !(s.type === 'abstract' && /\bestimated\b/i.test(s.text) && /\d/.test(s.text) && !/\bet al\b|\bprevious|\b(?:have|has) (?:been )?(?:shown|reported|found|suggested)\b|\bworldwide\b/i.test(s.text)); }
   return { text, at, all, own: at.filter(s => !s.prior) };
 }
 
@@ -75,7 +75,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   if (many) parts.push(many);
   const whole = size?.status === 'not_stated' && crowd(claim, own, all); if (whole) { const i = parts.findIndex(p => p.count); parts[i < 0 ? parts.length : i] = whole; }
   if (metal && !parts.length) parts.push(metal);
-  const lead = worst(parts);
+  let lead = worst(parts); const less = lead?.status === 'same' && !lead.ai && !lead.count && narrowed(claim, lead.claim, group, own, all); if (less) lead = { claim: less.claim, status: 'not-stated', lines: less.lines.length ? less.lines : lead.lines };
   const population = row('population', lead);
   if (lead?.lines.length) {
     const fits = lead.rx ? t => lead.rx.test(t) : t => SOMEONE.test(t) && (!lead.count || t.includes(lead.label)) && (!lead.shows || lead.shows(t) || !OTHERS.test(t));
@@ -92,14 +92,15 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const sort = kind(claim, 'method', own, all); if (sort && (sort.status === 'different' || did?.status !== 'same' || (sort.status !== 'same' && overlap(sort.claim, did.claim)))) did = sort;
   // The other words of a phrase do not confirm a word that the paper never uses.
   if (did?.status === 'same' && !did.rx && !design(claim, own) && unseen(did.claim.text, all)) did = { claim: did.claim, status: 'not-stated', lines: [] };
+  const tag = did?.status === 'same' && narrowed(claim, did.claim, null, own, all); if (tag) did = { claim: tag.claim, status: 'not-stated', lines: did.lines };
   const method = row('method', did);
   if (did?.lines.length) { method.paper = await closest(`${did.claim.text}: what the study did`, did.lines.filter(s => !ADVICE.test(s.text)).length ? did.lines.filter(s => !ADVICE.test(s.text)) : did.lines); if (did.status === 'different') method.why = `The claim is about ${did.claim.text}. The study is about ${did.label}.`; }
   step();
 
   // Setting: dose, duration, temperature or place. Every stated part must be found before the row says "same".
   const topic = terms(claim).filter(t => !/^\d/.test(t)), found = [];
-  for (const x of [length(claim, own, topic, read.exposures[0]?.rx), place(claim, own, all)]) if (x && !found.some(f => f.claim.start < x.claim.end && f.claim.end > x.claim.start)) found.push(x);
-  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote, d.paper); if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper }); }
+  for (const x of [length(claim, own, topic, read.exposures[0]?.rx), place(claim, own, all), doses(claim, own)]) if (x && !found.some(f => f.claim.start < x.claim.end && f.claim.end > x.claim.start)) found.push(x);
+  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote, d.paper); if (put && d.status === 'same' && NATION.test(put.text) && !all.some(s => new RegExp(`\\b${put.text.slice(0, 5)}`).test(s.text))) d.status = 'not_stated'; if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper }); }
   for (const x of [when(claim, own, all), acidity(claim, own), kind(claim, 'setting', own, all)]) if (x && !found.some(f => overlap(f.claim, x.claim))) found.push({ ...x, rx: null });
   const land = country(claim, all); if (land) { const i = found.findIndex(f => overlap(f.claim, land.claim)); land.rx = null; if (i < 0) found.push(land); else if (found[i].status === 'not-stated') found[i] = land; }
   if (method.claim && !did.sure) for (const f of found) method.claim = trim(method.claim, f.claim);
@@ -141,6 +142,8 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   for (const r of rows) if (r.claim && r.status === 'not-stated') { const c = await findClosest({ key: r.key, words: r.claim.text, claim, own }, models?.rank, CLOSEST), s = c && own.find(x => x.id === c.sentenceId); if (s) r.paper = cite(s); }
   return { rows, notes: notes(claim, own, all), stance: null, sentences: at.length, ms: { rank: ranked - t0, compare: performance.now() - ranked, total: performance.now() - t0 } };
 }
+/** Parts of the United Kingdom. The word list holds them as one country. */
+const NATION = /^(?:England|English|Scotland|Scottish|Wales|Welsh)$/;
 /** Table rows as sentences, so a number in a table can confirm a value. */
 const tableLines = sections => sections.filter(s => s.kind === 'table').flatMap(t => t.sentences.map(s => ({ id: s.id, text: s.text, section: t.title, type: 'results' })));
 /** People around the participants. Their words must not stand as proof for the participants themselves. */

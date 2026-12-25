@@ -148,6 +148,12 @@ textarea.words:disabled { opacity: 1; border-color: transparent; -webkit-text-fi
 .about .counts p { margin: 0; font-size: 20px; line-height: 1.35; }
 .counts b { display: block; font-size: clamp(44px, 6.4vw, 96px); line-height: 1; letter-spacing: -0.05em; white-space: nowrap; }
 .accuracy table { width: 100%; border-collapse: collapse; }
+.accuracy table + table { margin-top: 40px; }
+.about.accuracy table + p { margin-top: 14px; }
+.accuracy th:first-child { text-wrap: pretty; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 48px; }
+.about .trio p { margin: 0; }
+.trio b { display: block; margin-bottom: 4px; font-size: 18px; }
 .accuracy caption { text-align: left; font-weight: 700; font-size: 20px; padding-bottom: 8px; }
 .accuracy th, .accuracy td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 2px solid var(--ink); vertical-align: bottom; font-variant-numeric: tabular-nums; }
 .credits { background: var(--ink); color: #fff; }
@@ -200,7 +206,7 @@ textarea.words:disabled { opacity: 1; border-color: transparent; -webkit-text-fi
   .paper h2 { font-size: 25px; }
   .compare, .about { padding-inline: 20px; }
   .run .go { flex: 1 1 100%; }
-  .columns, .counts { grid-template-columns: minmax(0, 1fr); }
+  .columns, .counts, .trio { grid-template-columns: minmax(0, 1fr); }
   .compare table, .compare tbody, .compare tr, .compare caption { display: block; }
   .compare thead { display: none; }
   .compare tr { padding: 18px 0; border-top: 2px solid var(--ink); }

@@ -6,6 +6,13 @@ const TEST: [string, number, number, number, number, number, number][] = [
   ['Measure', 3, 3, 19, 20, 3, 6],
   ['Value', 0, 0, 3, 3, 0, 4],
 ];
+// A GitHub job, .github/workflows/upkeep.yml, run 51824328393.
+const DAILY: [string, number, number][] = [
+  ['The paper’s own finding is not called Different', 60, 60],
+  ['A reversed finding gets a warning', 10, 11],
+  ['Swapped people or animals are not called Same', 12, 12],
+  ['The wrong paper matches at most one condition', 58, 59],
+];
 const of = (a: number, b: number) => (b ? `${a} of ${b}` : 'never said');
 
 export function About() {
@@ -32,19 +39,29 @@ export function About() {
           <div>
             <p>We froze the engine, then ran it once on 36 new claims about 12 open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
             <p>An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what it got wrong, used that set for practice from then on, and wrote the set above for the final test.</p>
-            <p>Every day a GitHub job also tests it on random new papers that nobody picks. Each paper&rsquo;s own finding is the answer key. On December 25, 2026 it read 60 papers and called none of their own findings Different. When we reversed a finding, it warned 10 of 11 times. When we swapped the people, it said Same 0 of 12 times. <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">See the daily runs</a>. These claims use the paper&rsquo;s own words, so they are easier than real ones.</p>
-            <p>We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never says a paper contradicts a claim.</p>
-            <p>Then we trained our own small model to say whether a paper backs a claim. On 125 new claims, written by an AI assistant, it answered 50 and was right 48 times. But it backed 15 of 30 claims that had one wrong detail, so we left it out.</p>
-            <p>Our image model names the kind of figure. On 656 panels from 263 papers it never saw, it named 384 and was right 365 times. We hid one kind, scatter plots, after seeing this test, so the number is slightly optimistic. It stays silent on the rest.</p>
             <h3>Two mistakes it still makes</h3>
             <p>Claim: mice improved &ldquo;after just three days&rdquo; with toys and a wheel. It says Same, because the paper gives the mice &ldquo;3 days of habituation&rdquo;. That was a different step of the study.</p>
             <p>Claim: &ldquo;healthy pensioners&rdquo; got better memory scores from games. It says Same, because the paper studied elderly people. They were patients with chronic schizophrenia.</p>
           </div>
-          <table>
-            <caption>Blind test by condition</caption>
-            <thead><tr><th scope="col">Condition</th><th scope="col">Different, right</th><th scope="col">Same, right</th><th scope="col">Real differences found</th></tr></thead>
-            <tbody>{TEST.map(([name, a, b, c, d, e, f]) => <tr key={name}><th scope="row">{name}</th><td>{of(a, b)}</td><td>{of(c, d)}</td><td>{of(e, f)}</td></tr>)}</tbody>
-          </table>
+          <div>
+            <table>
+              <caption>Blind test by condition</caption>
+              <thead><tr><th scope="col">Condition</th><th scope="col">Different, right</th><th scope="col">Same, right</th><th scope="col">Real differences found</th></tr></thead>
+              <tbody>{TEST.map(([name, a, b, c, d, e, f]) => <tr key={name}><th scope="row">{name}</th><td>{of(a, b)}</td><td>{of(c, d)}</td><td>{of(e, f)}</td></tr>)}</tbody>
+            </table>
+            <table>
+              <caption>60 random new papers, one change at a time</caption>
+              <thead><tr><th scope="col">Test on December 25, 2026</th><th scope="col">Passed</th></tr></thead>
+              <tbody>{DAILY.map(([name, right, all]) => <tr key={name}><th scope="row">{name}</th><td>{right} of {all}</td></tr>)}</tbody>
+            </table>
+            <p>A <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">GitHub job</a> repeats this every day with papers that nobody picks. Each paper&rsquo;s own finding is the answer key, so these claims are easier than real ones.</p>
+          </div>
+        </div>
+        <h3 className="wide">Models we tested</h3>
+        <div className="trio">
+          <p><b>A stock model that labels claims.</b> On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never says a paper contradicts a claim.</p>
+          <p><b>Our own claim model.</b> On 125 new claims, written by an AI assistant, it answered 50 and was right 48 times. But it backed 15 of 30 claims that had one wrong detail, so we left it out.</p>
+          <p><b>Our own figure model.</b> On 656 panels from 263 papers it never saw, it named 384 and was right 365 times. It stays silent on the rest. We hid one kind, scatter plots, after seeing this test, so the number is slightly optimistic.</p>
         </div>
       </section>
 

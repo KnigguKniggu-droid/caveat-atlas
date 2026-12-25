@@ -98,7 +98,8 @@ const UNIT = '(?:[kMGmµμn]?(?:Pa|W|V|A|J|Hz|F|eV|Wh|N|m|g|L|l|mol|M)|t|kg|dB|K
 export function figure(claim, sentences) {
   const m = new RegExp(`(?<![\\w.])(\\d+(?:,\\d{3})*(?:\\.\\d+)?) ?(${UNIT})(?![\\w])`).exec(claim); if (!m || /^(?:min|h|s)$/.test(m[2]) || /\d[A-Z]$/.test(m[0])) return null; // "316L" is a name, not litres
   const n = +m[1].replace(/,/g, ''), unit = m[2].split(/ ?[/·⁻]| per /)[0], mine = terms(claim), rx = new RegExp(`(?<![\\w])${unit}(?![a-zA-Z])`);
-  const lines = sentences.filter(s => plainNumbers(s.text).some(p => p.value === n) && rx.test(s.text.replace(/\d(?=[a-zµμ°])/gi, '$& ')) && terms(s.text).some(t => mine.includes(t)));
+  const digits = `${n}`.replace(/\B(?=(?:\d{3})+$)/g, ',?').replace('.', '\\.'), pair = new RegExp(`(?<![\\w.,])${digits}(?:\\.0+)?(?![\\d]|,\\d{3})(?:[\\s\\d.,;±()–−+-]|and|to|or)*(?:${unit})(?![a-zA-Z])`);
+  const lines = sentences.filter(s => pair.test(s.text) && plainNumbers(s.text).some(p => p.value === n) && rx.test(s.text.replace(/\d(?=[a-zµμ°])/gi, '$& ')) && terms(s.text).some(t => mine.includes(t)));
   return { claim: at(claim, m), status: lines.length ? 'same' : 'not-stated', lines };
 }
 
