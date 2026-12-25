@@ -2,8 +2,7 @@
 import { checkConditions } from './conditions/engine.mjs';
 import { annotate, quoteOf, terms } from './conditions/text.mjs';
 import * as L from './conditions/lexicon.mjs';
-import { near, quantities } from './conditions/numbers.mjs';
-import { agent, amount, clause, design, exposure, notes, outcome, parse, people, phrase, where as place, word } from './reader.mjs';
+import { agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const YOU = /\b(?:(?:cells|neurons|bacteria) in your \w+|[Yy]our (?:eyes|brain|heart|body|gut|skin|bones|muscles|lungs|teeth|liver|joints|blood|life|risk|memory|grades)|[Yy]ou)\b/;
@@ -65,7 +64,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   parts.push(...group.found);
   const size = (old.setting.details ?? []).find(d => /^sample size/.test(d.why) && d.claim);
   if (size) { const spot = located(at, size.quote), put = claimSpan(claim, size.claim); if (put) parts.push({ claim: put, status: size.status === 'not_stated' ? 'not-stated' : size.status, lines: spot ? [spot.s] : [], label: size.paper, count: true }); }
-  const lead = parts.find(p => p.status === 'different') ?? parts.find(p => p.status === 'not-stated') ?? parts[0];
+  const lead = worst(parts);
   const population = row('population', lead);
   if (lead?.lines.length) {
     const fits = lead.rx ? t => lead.rx.test(t) : t => SOMEONE.test(t) && (!lead.count || t.includes(lead.label));
@@ -78,23 +77,20 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
 
   // Method
   let did = design(claim, own) ?? exposure(read, claim, own, all);
-  if (!did || (did.status === 'not-stated' && !read.exposures.length)) { const told = clause(claim, read) ?? await tell('What causes the effect?'); if (told && !(population.claim && told.start < population.claim.end && told.end > population.claim.start)) did = phrase(told, own) ?? did; }
+  if (!did || (did.status === 'not-stated' && !read.exposures.length)) { const told = [clause(claim, read), await tell('What causes the effect?')].find(t => t && !read.outcomes.some(o => o.claim.start < t.end && o.claim.end > t.start)); if (told && !(population.claim && told.start < population.claim.end && told.end > population.claim.start)) did = phrase(told, own) ?? did; }
   const method = row('method', did);
   if (did?.lines.length) { method.paper = await closest(`${did.claim.text}: what the study did`, did.lines.filter(s => !ADVICE.test(s.text)).length ? did.lines.filter(s => !ADVICE.test(s.text)) : did.lines); if (did.status === 'different') method.why = `The claim is about ${did.claim.text}. The study is about ${did.label}.`; }
   step();
 
-  // Setting: dose, duration, temperature or place
-  const detail = (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && d.claim), pick = detail.find(d => d.status === 'different') ?? detail.find(d => d.status === 'not_stated') ?? detail[0];
-  const where = pick && claimSpan(claim, pick.claim, L.COUNTRIES[pick.claim]), spot = pick && located(at, pick.quote);
-  let setting = row('setting', where && { claim: where, status: pick.status === 'not_stated' ? 'not-stated' : pick.status });
-  if (where && spot) { setting.paper = cite(spot.s, spot.text); if (pick.status === 'different') setting.why = `The claim says ${where.text}. The paper gives ${pick.paper}.`; }
-  if (where && pick.why === 'duration' && pick.status === 'same') {
-    // The same number of hours can belong to a lab step. It must sit next to the claim's own subject.
-    const want = quantities(where.text).find(q => q.dim === 'duration'), topic = terms(claim.replace(where.text, ' ')), rx = read.exposures[0]?.rx;
-    const lines = want ? own.filter(s => quantities(s.text).some(q => q.dim === 'duration' && near(q.value, want.value, 0.035)) && (rx?.test(s.text) || topic.some(t => terms(s.text).includes(t)))) : [];
-    setting = row('setting', { claim: where, status: lines.length ? 'same' : 'not-stated' }); if (lines.length) setting.paper = await closest(claim, lines);
+  // Setting: dose, duration, temperature or place. Every stated part must be found before the row says "same".
+  const topic = terms(claim).filter(t => !/^\d/.test(t)), found = [];
+  for (const x of [length(claim, own, topic, read.exposures[0]?.rx), place(claim, own, all)]) if (x && !found.some(f => f.claim.start < x.claim.end && f.claim.end > x.claim.start)) found.push(x);
+  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote); if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper }); }
+  const spotted = worst(found), setting = row('setting', spotted);
+  if (spotted?.lines.length) {
+    setting.paper = (spotted.rx && await ask(spotted.time ? 'How long did it last?' : 'Where was the study done?', spotted.lines, t => spotted.rx.test(t))) ?? await closest(`${spotted.claim.text} ${claim}`, spotted.lines);
+    if (spotted.status === 'different') setting.why = `The claim says ${spotted.claim.text}. The paper gives ${spotted.label}.`;
   }
-  if (!where || setting.status === 'not-stated') { const other = place(claim, own, all); if (other && (!where || other.status !== 'not-stated')) { setting = row('setting', other); if (other.lines.length) setting.paper = other.rx ? await ask('Where was the study done?', other.lines, t => other.rx.test(t)) ?? await closest(claim, other.lines) : await closest(`${other.claim.text} ${claim}`, other.lines); if (other.status === 'different') setting.why = `The claim says ${other.claim.text}. The study was done in ${other.label}.`; } }
   step();
 
   // Measure
@@ -102,7 +98,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   if (!what) { const told = await tell('What outcome changed?'); if (told) what = phrase(told, own); }
   const measure = row('measure', what);
   if (what?.lines.length) {
-    if (what.status === 'different') { measure.paper = await ask('What was measured or recorded?', what.lines, t => what.rx.test(t)) ?? await closest('what the study measured', what.lines); measure.why = `The claim says ${what.claim.text}. We found no test of that. The study measured ${what.label}.`; }
+    if (what.status === 'different') { measure.paper = await ask('What was measured or recorded?', what.lines, t => what.rx.test(t)) ?? await closest('what the study measured', what.lines); measure.why = `The claim says ${what.claim.text}. We found no test of that in the study's own methods or results.`; }
     else measure.paper = await closest(claim, what.lines);
   }
   step();
@@ -121,4 +117,5 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
 const tableLines = sections => sections.filter(s => s.kind === 'table').flatMap(t => t.sentences.map(s => ({ id: s.id, text: s.text, section: t.title, type: 'results' })));
 const ADVICE = /\b(?:should|must|urge|recommend\w*|future|suggest\w*)\b/i;
 const weigh = s => (/\d/.test(s.text) ? 2 : 0) + (s.type === 'abstract' ? 2 : 0) + (/\b(?:recruit|enrol|took part|participated|randomi|were included)\w*/i.test(s.text) ? 1 : 0);
+const worst = list => list.find(p => p.status === 'different') ?? list.find(p => p.status === 'not-stated') ?? list[0];
 const row = (key, part) => ({ key, claim: part?.claim ?? null, paper: null, status: part?.status ?? 'not-stated', why: '' });
