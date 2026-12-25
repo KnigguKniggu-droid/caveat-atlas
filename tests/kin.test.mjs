@@ -48,3 +48,8 @@ test("adolescent mice are not adolescents, and the paper's own sentence is never
   const said = 'O3 trends are complex with a small overall increase by 2030 and a decrease by 2040.';
   assert.equal(towards(said, lines('abstract', said)), null);
 });
+test('mice are not confirmed by a study that names only people', () => {
+  const own = lines('methods', 'We asked 400 adults in 200 households about their influenza vaccination.');
+  assert.equal(illness('Targeted strategies support mice with cognitive decline', own)?.text, 'mice');
+  assert.equal(illness('Targeted strategies support adults', own), null);
+});

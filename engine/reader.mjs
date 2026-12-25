@@ -2,6 +2,7 @@
 // Rules decide. A model only chooses which exact words to show.
 import { terms } from './conditions/text.mjs';
 import * as L from './conditions/lexicon.mjs';
+import { rival } from './dosing.mjs';
 import { near, parseNum, quantities } from './conditions/numbers.mjs';
 import { AGENTS, EXPOSURES, IN_PAPER, OUTCOMES } from './words.mjs';
 import { readDirection } from './direction.mjs';
@@ -64,7 +65,13 @@ function trait(claim, own) {
   const m = TRAIT_BEFORE.exec(claim); if (!m) return null; const same = new RegExp(`\\b(?:${TRAITS[m[1].toLowerCase()]})\\b`, 'i');
   return own.some(s => same.test(s.text)) ? null : { start: m.index, end: m.index + m[0].length, text: m[0], words: m[1] };
 }
+/** A claim about mice is not confirmed by a study that never names a mouse. */
+function beast(claim, own) {
+  for (const source of Object.values(L.ORGANISMS)) { const rx = word(source), m = rx.exec(claim); if (m && PART.test(own.map(s => s.text).join(' ').slice(0, 200000)) && !own.some(s => rx.test(s.text))) return { start: m.index, end: m.index + m[0].length, text: m[0], words: m[0] }; }
+  return null;
+}
 export function illness(claim, own) {
+  const other = beast(claim, own); if (other) return other;
   const m = ILL.exec(claim); if (!m) return trait(claim, own);
   const words = m[1].split(/\b(?:who|that|and|or|by|in|on|at|for|after|during|when|than|to|from|more|less|remember\w*|improv\w*|reduc\w*|increas\w*|lower\w*|had|have|has|gets?|is|are|was|were|can|did|do|does)\b/i)[0].trim(), keys = terms(words); if (!keys.length) return null;
   const known = keys.some(k => own.some(s => terms(s.text).some(t => t === k || (k.length > 4 && t.slice(0, 4) === k.slice(0, 4)))));
@@ -209,7 +216,7 @@ export function notes(claim, own, all) {
   const out = [], cause = CAUSE.exec(claim), design = own.find(s => (s.type === 'abstract' || s.type === 'methods') && SURVEY.test(s.text));
   if (cause && design && !own.some(s => (s.type === 'abstract' || s.type === 'methods') && TRIAL.test(s.text))) out.push({ kind: 'cause', words: cause[0], quote: SURVEY.exec(design.text)[0], sentenceId: design.id });
   const versus = /\b(?:more|better|worse|less|fewer|higher|lower|faster) than [^,.;]{3,40}(?![\w-])|\b(?:compared (?:with|to)|versus|vs\.?|instead of) [^,.;]{3,40}(?![\w-])/i.exec(claim);
-  if (versus) out.push({ kind: 'comparison', words: versus[0].trim() });
+  if (versus) { const s = rival(claim, own, all); out.push({ kind: 'comparison', words: versus[0].trim(), ...(s && { quote: s.text, sentenceId: s.id }) }); }
   // The conditions can all match while the result does not. The paper's own "no difference" sentence is shown for the reader to judge.
   const asked = NONE.test(claim) || /\b(?:not?|never|nothing|without)\b/i.test(claim) ? [] : parse(claim).outcomes.slice(0, 2), did = parse(claim).exposures;
   const about = own.filter(s => ['abstract', 'results', 'conclusion'].includes(s.type) && s.text.length < 420 && NONE.test(s.text) && !START.test(s.text) && !INNER.test(s.text) && asked.some(o => o.rx.test(mainPart(s.text))));

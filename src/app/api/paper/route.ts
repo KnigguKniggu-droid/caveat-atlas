@@ -396,6 +396,7 @@ async function lookUp(id: { doi: string } | { pmcid: string }, meta: Meta, signa
   meta.authors ??= match.authorString?.replace(/\.$/, '') ?? null;
   meta.journal ??= match.journalInfo?.journal?.title ?? match.bookOrReportDetails?.publisher ?? null;
   meta.license ??= match.license ?? null;
+  if (/"retracted publication"/i.test(JSON.stringify(match.pubTypeList ?? ''))) meta.isRetracted = true;
   if (typeof match.abstractText !== 'string') return null;
   const blocks: Block[] = [];
   for (const part of match.abstractText.split(/(?=<h4>)/)) {

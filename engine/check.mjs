@@ -5,6 +5,7 @@ import * as L from './conditions/lexicon.mjs';
 import { acidity, count, country, crowd, figure, kind, measured, trim, unseen, when } from './fields.mjs';
 import { findClosest } from './closest.mjs';
 import CLOSEST from './closest.weights.json' with { type: 'json' };
+import { route, schedule } from './dosing.mjs';
 import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll, illness } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -91,6 +92,8 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   step();
 
   // Method
+  // "Tablets" that name a route are not the everyday word for a screen.
+  const way = route(claim, own, all, read); if (way) read.exposures = read.exposures.filter(x => !overlap(x.claim, way.claim));
   let did = design(claim, own) ?? exposure(read, claim, own, all);
   if (!did || (did.status === 'not-stated' && !read.exposures.length)) { const free = t => t && !read.outcomes.some(o => o.claim.start < t.end && o.claim.end > t.start) ? t : null, told = free(clause(claim, read)) ?? free(await tell('What causes the effect?')); if (told && !(population.claim && told.start < population.claim.end && told.end > population.claim.start)) did = phrase(told, own) ?? did; }
   const sort = kind(claim, 'method', own, all); if (sort && (sort.status === 'different' || did?.status !== 'same' || (sort.status !== 'same' && overlap(sort.claim, did.claim)))) did = sort;
@@ -103,10 +106,13 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
 
   // Setting: dose, duration, temperature or place. Every stated part must be found before the row says "same".
   const topic = terms(claim).filter(t => !/^\d/.test(t)), found = [];
-  for (const x of [length(claim, own, topic, read.exposures[0]?.rx), place(claim, own, all), doses(claim, own)]) if (x && !found.some(f => f.claim.start < x.claim.end && f.claim.end > x.claim.start)) found.push(x);
-  for (const d of (old.setting.details ?? []).filter(d => !/^sample size/.test(d.why) && !/^duration/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote, d.paper); if (put && d.status === 'same' && NATION.test(put.text) && !all.some(s => new RegExp(`\\b${put.text.slice(0, 5)}`).test(s.text))) d.status = 'not_stated'; if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper, pick: r => [r.setting.details[old.setting.details.indexOf(d)].quote, d.paper] }); }
+  // "Five days a week" is a schedule. Its words must not count again as a length of time or as a value.
+  const often = schedule(claim, own, all, read), rest = often ? claim.slice(0, often.claim.start) + ' '.repeat(often.claim.text.length) + claim.slice(often.claim.end) : claim;
+  for (const x of [often, length(rest, own, topic, read.exposures[0]?.rx), place(rest, own, all), doses(rest, own), way?.status === 'not-stated' ? null : way]) if (x && !found.some(f => f.claim.start < x.claim.end && f.claim.end > x.claim.start)) found.push(x);
+  for (const d of (old.setting.details ?? []).filter(d => !/^(?:sample size|duration|route)/.test(d.why) && d.claim)) { const put = claimSpan(claim, d.claim, L.COUNTRIES[d.claim]), spot = located(at, d.quote, d.paper); if (put && d.status === 'same' && NATION.test(put.text) && !all.some(s => new RegExp(`\\b${put.text.slice(0, 5)}`).test(s.text))) d.status = 'not_stated'; if (put && !found.some(f => f.claim.start < put.end && f.claim.end > put.start)) found.push({ claim: put, status: d.status === 'not_stated' ? 'not-stated' : d.status, lines: spot ? [spot.s] : [], label: d.paper, pick: r => [r.setting.details[old.setting.details.indexOf(d)].quote, d.paper] }); }
   for (const x of [when(claim, own, all), acidity(claim, own), kind(claim, 'setting', own, all)]) if (x && !found.some(f => overlap(f.claim, x.claim))) found.push({ ...x, rx: null });
   const land = country(claim, all); if (land) { const i = found.findIndex(f => overlap(f.claim, land.claim)); land.rx = null; if (i < 0) found.push(land); else if (found[i].status === 'not-stated') found[i] = land; }
+  if (!found.length && way) found.push(way);
   if (method.claim && !did.sure) for (const f of found) method.claim = trim(method.claim, f.claim);
   // "240 German students": a different place keeps its own row, and the group keeps the other words.
   if (population.claim && population.status !== 'different') for (const f of found) if (f.status === 'different') population.claim = trim(population.claim, f.claim);
@@ -130,7 +136,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   step();
 
   // Value: a percentage, or a word such as "half"
-  const numbers = at.filter(s => !s.prior).concat(tableLines(sections)), sum = result(amount(claim, numbers), figure(claim, numbers)), value = row('value', sum);
+  const numbers = at.filter(s => !s.prior).concat(tableLines(sections)), sum = result(amount(rest, numbers), figure(claim, numbers)), value = row('value', sum);
   // A number keeps its own row. The method keeps the words around it.
   if (method.claim && value.claim && !did?.sure) method.claim = trim(method.claim, value.claim);
   if (await shown(sum)) value.paper = await closest(claim, sum.lines);
