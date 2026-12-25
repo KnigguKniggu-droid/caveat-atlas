@@ -255,7 +255,8 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       const link = await tab.ev(middle, '#compare tbody a');
       if (link) {
         await tab.press(link.x, link.y);
-        if (!await busy()) bad.push('pressing a paper in the table does not open it in the checker');
+        // The models are warm, so this check can end before anyone sees it run. The address and the Paper box tell if it opened.
+        if (!await tab.until(() => { const at = new URLSearchParams(location.hash.slice(1)).get('paper'); return Boolean(at) && document.querySelector('#paper').value === at; }, 3000)) bad.push('pressing a paper in the table does not open it in the checker');
         else { await settled(liveMs); const s = await look(); if (s.phase !== 'done') bad.push(`opening a paper from the table ended as "${s.phase}": ${s.state}`); }
       }
       return bad;

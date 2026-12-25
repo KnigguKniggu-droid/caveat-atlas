@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { engine } from './engine';
 import { example, EXAMPLES, FIRST, type Example, type ExampleLink } from './examples';
 import { caveat, signed } from './caveat';
+import { report } from './report';
 import { loadPaper } from './load';
 import { PaperSheet, Quoted } from './PaperSheet';
 import { isPasted } from './pasted';
@@ -157,6 +158,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
           {!note && backwards && <p className="note">Your claim says &ldquo;{backwards.words}&rdquo;. A sentence in the paper may point the other way. Read it below.</p>}
           {!note && !backwards && rows.some(r => r.status === 'same') && <p className="note">No red does not mean no problem. The check misses many real differences, so read the quotes.</p>}
           {note && paper && <Copy label="Copy the caveat" text={() => signed(note, paper)} />}
+          {result && paper && <Copy label="Copy full report" text={() => report({ claim, paper, result, link: isPasted(source) ? location.origin : link(), date: new Date().toLocaleDateString('en-US', { dateStyle: 'long' }) })} title="Every condition with its quote, and the reference as BibTeX." />}
           {result && !isPasted(source) && <Copy label="Copy link" text={link} title="The link contains your claim." />}
         </div>
         <ol style={{ '--cols': KEYS.map(k => { const r = rows.find(x => x.key === k); return r?.status === 'not-in-claim' ? 'minmax(118px, 0.5fr)' : 'minmax(0, 1.5fr)'; }).join(' ') } as React.CSSProperties}>
