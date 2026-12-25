@@ -28,7 +28,7 @@ export function Draft() {
     } catch (error) { setMessage(mine.signal.aborted ? 'Stopped.' : (error as Error).message); }
     finally { setBusy(false); }
   };
-  const pairs = result?.pairs ?? [], flagged = pairs.filter(p => p.none || p.retracted || p.rows?.some(r => r.status === 'different')), finished = pairs.length > 0 && pairs.every(p => p.state === 'done' || p.state === 'failed');
+  const pairs = result?.pairs ?? [], flagged = pairs.filter(p => p.none || p.against || p.retracted || p.rows?.some(r => r.status === 'different')), finished = pairs.length > 0 && pairs.every(p => p.state === 'done' || p.state === 'failed');
   const unlinked = sentences.filter(s => s.cites && !s.ids.length).length;
 
   return (
@@ -66,11 +66,12 @@ function Marked({ text, sentence, pairs }: { text: string; sentence: Sentence; p
 function Item({ pair }: { pair: Pair }) {
   const differs = pair.rows?.filter(r => r.status === 'different' && r.claim && r.paper) ?? [];
   return (
-    <li data-state={pair.state} data-flag={differs.length > 0 || pair.retracted ? 'red' : pair.none ? 'read' : undefined}>
-      <b>{pair.state === 'done' ? (pair.retracted ? 'Retracted paper' : pair.none && !differs.length ? 'Read this quote' : headline(pair.rows!, pair.coverage!)) : pair.state === 'failed' ? pair.error : pair.state === 'reading' ? 'Reading' : 'Opening'}</b>
+    <li data-state={pair.state} data-flag={differs.length > 0 || pair.retracted ? 'red' : pair.none || pair.against ? 'read' : undefined}>
+      <b>{pair.state === 'done' ? (pair.retracted ? 'Retracted paper' : pair.against && !differs.length ? 'Check the direction' : pair.none && !differs.length ? 'Read this quote' : headline(pair.rows!, pair.coverage!)) : pair.state === 'failed' ? pair.error : pair.state === 'reading' ? 'Reading' : 'Opening'}</b>
       <div>
         <p>{pair.claim}</p>
         {differs.map(r => <p key={r.key} className={css.proof}><em>{r.claim!.text}</em> The paper says: <q>{r.paper!.quote}</q></p>)}
+        {pair.against && <p className={css.proof}>The paper seems to say the opposite direction: <q>{pair.against}</q></p>}
         {pair.none && <p className={css.proof}>The paper also reports finding no difference or no link: <q>{pair.none}</q></p>}
         <p className={css.meta}>{pair.retracted && <strong>Retracted. </strong>}{pair.title ?? pair.id}{pair.source && `, ${pair.source}`}. {pair.state === 'done' && <a href={`#${new URLSearchParams({ claim: pair.claim, paper: pair.id })}`}>See all five conditions</a>}</p>
       </div>

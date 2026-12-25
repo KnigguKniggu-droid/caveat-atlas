@@ -33,6 +33,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
   const field = useRef<HTMLTextAreaElement>(null);
   const go = useRef<HTMLButtonElement>(null);
   const band = useRef<HTMLHeadingElement>(null);
+  const backwards = result?.notes.find(n => n.kind === 'direction');
 
   const warm = useCallback(() => {
     setModels('loading');
@@ -146,9 +147,10 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
 
       <section className="ledger" aria-label="Study conditions">
         <div className="verdict">
-          <h2 ref={band} tabIndex={-1}>{result && paper?.retracted && <strong>Retracted paper. </strong>}{result && paper ? (foreign(claim) ? 'This check reads English claims only' : headline(rows, paper.coverage)) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
+          <h2 ref={band} tabIndex={-1}>{result && paper?.retracted && <strong>Retracted paper. </strong>}{backwards && !foreign(claim) && <strong>Check the direction. </strong>}{result && paper ? (foreign(claim) ? 'This check reads English claims only' : headline(rows, paper.coverage)) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
           {note && paper && <p className="note">{note}</p>}
-          {!note && rows.some(r => r.status === 'same') && <p className="note">No red does not mean no problem. The check misses many real differences, so read the quotes.</p>}
+          {!note && backwards && <p className="note">Your claim says &ldquo;{backwards.words}&rdquo;. A sentence in the paper seems to say the opposite. It is quoted below.</p>}
+          {!note && !backwards && rows.some(r => r.status === 'same') && <p className="note">No red does not mean no problem. The check misses many real differences, so read the quotes.</p>}
           {note && paper && <Copy label="Copy the caveat" text={() => signed(note, paper)} />}
           {result && !isPasted(source) && <Copy label="Copy link" text={link} title="The link contains your claim." />}
         </div>

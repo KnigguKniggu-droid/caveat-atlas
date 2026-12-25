@@ -52,7 +52,7 @@ textarea.words:disabled { opacity: 1; border-color: transparent; -webkit-text-fi
 
 .source { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: clamp(16px, 3svh, 34px); }
 .source label { font-weight: 650; font-size: 16px; }
-.source textarea { flex: 1 1 210px; min-width: 0; height: 52px; border: 2px solid var(--ink); border-radius: 6px; background: #ffffff8c; padding: 13px 14px 0; font-size: 17px; line-height: 1.3; resize: none; overflow: hidden; white-space: pre-wrap; }
+.source textarea { flex: 1 1 210px; min-width: 0; height: 52px; border: 2px solid var(--ink); border-radius: 6px; background: #ffffff8c; padding: 13px 14px 0; font-size: 17px; line-height: 1.3; resize: none; overflow: hidden; white-space: pre; }
 .source textarea:focus { background: #fff; outline-offset: 0; }
 .go { height: 52px; border: 0; border-radius: 6px; background: var(--ink); color: var(--mark); padding: 0 24px; font-size: 17px; font-weight: 700; transition: transform 120ms ease-out, background-color 120ms; }
 .go:hover { background: #2c2c2c; }
