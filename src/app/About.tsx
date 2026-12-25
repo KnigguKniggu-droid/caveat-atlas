@@ -39,7 +39,7 @@ export function About() {
             </table>
             <table>
               <caption>{DAILY.papers} random new papers, one change at a time</caption>
-              <thead><tr><th scope="col">Four runs on December 25, 2026</th><th scope="col">Passed</th></tr></thead>
+              <thead><tr><th scope="col">Five runs on December 25, 2026</th><th scope="col">Passed</th></tr></thead>
               <tbody>{DAILY.rows.map(([name, right, all]) => <tr key={name}><th scope="row">{name}</th><td>{right} of {all}</td></tr>)}</tbody>
             </table>
             <p>A <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">GitHub job</a> is scheduled every day, with papers that nobody picks. Each paper&rsquo;s own finding is the answer key, so these claims are easier than real ones.</p>

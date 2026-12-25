@@ -134,16 +134,16 @@ Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 o
 
 We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.
 
-**Random new papers.** A GitHub job, scheduled for every day, picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. After we froze the rules, it ran four times on December 25, 2026, with 60 papers each time (runs [1](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51833274529), [2](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51837248030), [3](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51838045606) and [4](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51844851588)). All four together:
+**Random new papers.** A GitHub job, scheduled for every day, picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. After we froze the rules, it ran five times on December 25, 2026, with 60 papers each time (runs [1](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51833274529), [2](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51837248030), [3](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51838045606), [4](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51844851588) and [5](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51846758001)). All five together:
 
 | Test | Right |
 | --- | --- |
-| The paper's own finding is not called Different | 239 of 240 |
-| The paper's own finding is not called backwards | 239 of 240 |
-| The direction is reversed, and the app warns | 35 of 43 |
-| The finding is denied, and the app warns | 14 of 20 |
-| The people or animals are swapped, and the app does not say Same | 34 of 37 |
-| The claim goes to the wrong paper, and at most one condition says Same | 230 of 231 |
+| The paper's own finding is not called Different | 299 of 300 |
+| The paper's own finding is not called backwards | 299 of 300 |
+| The direction is reversed, and the app warns | 51 of 61 |
+| The finding is denied, and the app warns | 22 of 28 |
+| The people or animals are swapped, and the app does not say Same | 42 of 45 |
+| The claim goes to the wrong paper, and at most one condition says Same | 289 of 290 |
 
 This test is easier than real claims, because each claim uses the paper's own words. Its first run caught 0 of 6 reversed claims, so we wrote a rule for them. Run it yourself while the app is running: `npm run fresh -- 10 1 http://localhost:3000`.
 
@@ -229,4 +229,4 @@ The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We u
 
 This project is not connected with or approved by any author, journal or database named here.
 
-<!-- LICENCE LINE: add "Our own code: MIT, see LICENSE." here after both team members agree. -->
+**Our own code:** MIT, see [LICENSE](LICENSE). The models, fonts and papers above keep their own licences.

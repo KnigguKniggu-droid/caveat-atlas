@@ -115,11 +115,13 @@ export function measured(claim, own) {
 
 // ---------- places ----------
 const HERE = /\b(?:we|our|this study|present study|the (?:company|firm|site|field)s?|(?:was|were) (?:conducted|recruited|collected|sampled|grown|carried out|located))\b/i;
+/** "English-to-German" and "English into French" name two languages, not the place of a study. */
+const unpaired = text => text.replace(/\b\p{Lu}\p{Ll}+(?:[-\u2013](?:to[-\u2013])?|\s(?:in)?to\s)\p{Lu}\p{Ll}+\b/gu, m => ' '.repeat(m.length));
 /** The claim's country is nowhere in the paper, and the study places itself in another one. */
 export function country(claim, all) {
-  const list = Object.entries(L.COUNTRIES).map(([k, r]) => ({ k, rx: new RegExp(`(?<![\\w-])(?<!(?:learn|learning|speak|speaking|teach|teaching|study|studying|foreign) )(?:${r})(?![\\w])${L.NOT_PLACE}`) })), mine = list.find(c => c.rx.test(claim)); if (!mine || all.some(s => mine.rx.test(s.text))) return null;
-  const top = list.map(c => ({ ...c, s: all.filter(s => HERE.test(s.text) && c.rx.test(s.text) && !/\((?:[^()]*\b(?:Inc|Ltd|Co|Corp|GmbH)\b[^()]*)\)/.test(s.text)) })).sort((a, b) => b.s.length - a.s.length);
-  return top[0].s.length >= 2 && top[1].s.length * 2 <= top[0].s.length ? { claim: at(claim, mine.rx.exec(claim)), status: 'different', lines: top[0].s, label: top[0].k, rx: top[0].rx } : null;
+  const list = Object.entries(L.COUNTRIES).map(([k, r]) => ({ k, rx: new RegExp(`(?<![\\w-])(?<!(?:learn|learning|speak|speaking|teach|teaching|study|studying|foreign) )(?:${r})(?![\\w])${L.NOT_PLACE}`) })), mine = list.find(c => c.rx.test(unpaired(claim))); if (!mine || all.some(s => mine.rx.test(s.text) || mine.rx.test(s.text.replace(/[-\u2013]/g, ' ')))) return null;
+  const top = list.map(c => ({ ...c, s: all.filter(s => HERE.test(s.text) && c.rx.test(unpaired(s.text)) && !/\((?:[^()]*\b(?:Inc|Ltd|Co|Corp|GmbH)\b[^()]*)\)/.test(s.text)) })).sort((a, b) => b.s.length - a.s.length);
+  return top[0].s.length >= 2 && top[1].s.length * 2 <= top[0].s.length ? { claim: at(claim, mine.rx.exec(unpaired(claim))), status: 'different', lines: top[0].s, label: top[0].k, rx: top[0].rx } : null;
 }
 
 // ---------- a claim word the paper never uses ----------
