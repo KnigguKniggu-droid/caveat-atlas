@@ -7,7 +7,7 @@
 .edit textarea { display: block; width: 100%; max-width: 1000px; margin-top: 8px; padding: 16px 18px; border: 0; border-radius: 6px; background: #fff; color: var(--ink); font-family: var(--text); font-size: 20px; line-height: 1.45; resize: vertical; }
 .edit textarea:focus-visible, .plain:focus-visible, .section a:focus-visible { outline: 3px solid var(--mark); outline-offset: 3px; }
 .run { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 26px 0 0; }
-.run :global(.go) { background: var(--mark); color: var(--ink); }
+.run :global(.go) { flex: none; width: auto; white-space: nowrap; background: var(--mark); color: var(--ink); }
 .run :global(.go):disabled { opacity: 1; background: #4a4a4a; color: #fff; }
 .run p { flex: 1 1 300px; margin: 0; font-size: 15px; line-height: 1.45; }
 .plain { min-height: 44px; border: 0; background: none; color: #fff; padding: 0 4px; font-size: 16px; font-weight: 650; text-decoration: underline 2px; text-underline-offset: 5px; }

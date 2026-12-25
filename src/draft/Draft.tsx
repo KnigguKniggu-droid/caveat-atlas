@@ -67,7 +67,7 @@ function Item({ pair }: { pair: Pair }) {
   const differs = pair.rows?.filter(r => r.status === 'different' && r.claim && r.paper) ?? [];
   return (
     <li data-state={pair.state} data-flag={differs.length > 0 || !!pair.none}>
-      <b>{pair.state === 'done' ? headline(pair.rows!, pair.coverage!) : pair.state === 'failed' ? pair.error : pair.state === 'reading' ? 'Reading' : 'Opening'}</b>
+      <b>{pair.state === 'done' ? (pair.none && !differs.length ? 'Read this quote' : headline(pair.rows!, pair.coverage!)) : pair.state === 'failed' ? pair.error : pair.state === 'reading' ? 'Reading' : 'Opening'}</b>
       <div>
         <p>{pair.claim}</p>
         {differs.map(r => <p key={r.key} className={css.proof}><em>{r.claim!.text}</em> The paper says: <q>{r.paper!.quote}</q></p>)}
