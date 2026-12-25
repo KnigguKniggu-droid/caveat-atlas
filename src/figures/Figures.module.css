@@ -1,11 +1,16 @@
-.section { padding: clamp(56px, 8vw, 104px) 40px; background: var(--mark); }
-.section h2 { margin: 0; font-size: clamp(34px, 5.4vw, 80px); line-height: 1; font-weight: 800; letter-spacing: -0.04em; text-wrap: balance; }
-.lead { margin: 18px 0 0; max-width: 60ch; font-size: 20px; line-height: 1.4; text-wrap: pretty; }
-.run { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 28px 0 32px; }
-.run p { flex: 1 1 320px; margin: 0; font-size: 15px; line-height: 1.45; }
-.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-.tabs button { min-height: 40px; border: 2px solid var(--ink); border-radius: 6px; background: none; padding: 0 14px; font-size: 15px; font-weight: 600; }
-.tabs button[aria-pressed='true'] { background: var(--ink); color: var(--mark); }
-.source { max-width: 90ch; margin: 18px 0 0; font-size: 15px; line-height: 1.45; }
+/* A blue sheet. Its first screen is one chart and what it does to the eye; the rest is a list of names. */
+.section { --gap: clamp(28px, 3.4vw, 60px); padding-bottom: clamp(56px, 9svh, 104px); background: var(--sea); color: #fff; font: 400 18px/1.45 var(--sans); }
+.section :is(a, button, input, summary):focus-visible { outline-color: #fff; }
+.section ::selection { background: var(--mark); color: var(--ink); }
+.lead { max-width: 46ch; margin: 0; text-wrap: pretty; }
+/* The foot of the first screen: the same page for another paper. */
+.run { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding-left: var(--pad); }
+.run p { flex: 1 1 260px; max-width: 74ch; margin: 0; font-size: 16px; line-height: 1.4; text-wrap: balance; }
+.run button:disabled { --fill-rest: #0d179e; }
+.tabs { --bar: var(--mark); margin: 0 0 14px; padding-left: var(--pad); }
+.source { max-width: 62ch; margin: 0; text-wrap: pretty; }
+.source b { font-weight: 600; }
 .source a { color: inherit; text-underline-offset: 3px; }
-@media (max-width: 699px) { .section { padding-inline: 20px; } }
+@media (max-width: 900px) {
+  .run, .tabs { padding-right: var(--pad); }
+}

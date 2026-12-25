@@ -1,0 +1,111 @@
+/* Without the drum: five entries on ink, claim beside answer. The drum's layout starts at [data-pin]. */
+.wheel { background: var(--ink); color: #f6f6f1; }
+.wheel :focus-visible { outline-color: var(--mark); }
+.wheel p, .wheel h1, .wheel h2, .wheel blockquote, .wheel dl, .wheel dd { margin: 0; }
+.wheel-stage { padding: 0 var(--pad) clamp(56px, 9vw, 130px); }
+.wheel-hold, .wheel-names.scale, .wheel-canvas { display: none; }
+.wheel-head { padding: 92px var(--pad) 0; }
+.wheel-head h1 { font: 850 clamp(44px, 3.7vw, 72px)/.95 var(--wide); letter-spacing: -.055em; margin-left: -.04em; }
+.wheel-head p { max-width: 32ch; margin-top: 10px; font-size: 16px; line-height: 1.35; color: #c9c9c1; text-wrap: balance; }
+.wheel-list { list-style: none; margin: 0; padding: 0; }
+.wheel-list > li { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 28px clamp(32px, 5vw, 80px); padding: clamp(44px, 7vw, 110px) 0; }
+.wheel-list > li:last-child { padding-bottom: 0; }
+.wheel-claim { font-family: var(--wide); font-size: clamp(30px, 5.3vw, 92px); font-weight: 850; line-height: 1; letter-spacing: -.055em; text-wrap: balance; }
+/* A plain red block, cut shorter than the line so it never covers the letters above it. */
+.wheel-claim mark[data-status='different'] { background: linear-gradient(var(--diff) 0 0) 0 78% / 100% 0.92em no-repeat; color: #fff; padding: 0 0.06em; margin: 0 -0.05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.wheel-claim mark[data-status='same'] { background: none; color: inherit; text-decoration: underline 0.055em; text-underline-offset: 0.1em; text-decoration-skip-ink: none; }
+
+.wheel-answer { display: grid; gap: 26px; align-content: start; }
+.wheel-said { display: grid; gap: 26px; align-content: start; }
+.wheel-row { display: grid; gap: 9px; }
+.wheel-mark { font-size: 17px; line-height: 1.3; }
+.wheel-mark b { font-family: var(--wide); font-weight: 750; letter-spacing: -.04em; margin-right: 8px; }
+.wheel-row[data-status='different'] .wheel-mark b { background: var(--diff); color: #fff; padding: 1px 7px 3px; }
+.wheel blockquote { font-family: var(--text); text-wrap: pretty; overflow-wrap: break-word; }
+.wheel blockquote[data-size='l'] { font-size: clamp(27px, 2.5vw, 42px); line-height: 1.1; letter-spacing: -.01em; }
+.wheel blockquote[data-size='m'] { font-size: clamp(19px, 1.6vw, 26px); line-height: 1.28; }
+.wheel-why, .wheel-note { font-size: 17px; line-height: 1.4; color: #dcdcd4; text-wrap: pretty; }
+.wheel-acts { display: grid; justify-items: start; gap: 6px; }
+.wheel-note { margin-bottom: 12px !important; }
+.wheel-acts .quiet { min-height: 44px; }
+.wheel-rest { display: grid; gap: 14px; padding: 10px 0; font-size: 16px; line-height: 1.35; }
+.wheel-rest .wheel-row { gap: 4px; }
+.wheel-rest dl { display: grid; gap: 4px; }
+.wheel-rest dl div { display: flex; gap: 8px; }
+.wheel-rest dt { flex: none; font-weight: 600; }
+.wheel-rest dd { color: #c9c9c1; }
+.wheel .wheel-rest blockquote { font-size: 16px; line-height: 1.3; }
+.wheel-paper a { display: block; color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; text-wrap: pretty; }
+.wheel-paper span { display: block; margin-top: 4px; color: #c9c9c1; }
+@media (max-width: 999px) { .wheel-list > li { grid-template-columns: minmax(0, 1fr); } }
+
+/* The drum turns behind a still screen: the claim in front, its verdict beside it, the way on under that. */
+.wheel[data-pin]:not([data-scene='nogl']) {
+  display: grid; height: 340svh;
+  .wheel-head, .wheel-stage { grid-area: 1 / 1; align-self: start; position: sticky; top: 0; height: 100svh; }
+  .wheel-head { z-index: 1; margin-left: auto; margin-right: var(--pad); width: 25.4vw; padding: 88px 0 0; pointer-events: none; }
+  .wheel-stage { overflow: hidden; padding: 0; }
+  .wheel-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .wheel-hold { display: block; position: absolute; inset: 0 32% 0 0; cursor: grab; touch-action: pan-y; }
+  .wheel-hold[data-held] { cursor: grabbing; }
+  .wheel-list { position: absolute; inset: 0; pointer-events: none; }
+  .wheel-list > li { position: absolute; inset: 0; display: block; padding: 0; }
+  .wheel-claim { position: absolute; left: var(--pad); top: 50%; width: 60vw; translate: 0 -50%; }
+  .wheel-list > li:not([aria-current]) .wheel-claim { opacity: 0; }
+  .wheel-list > li:not([aria-current]) .wheel-answer { visibility: hidden; }
+  .wheel-list > li[aria-current] .wheel-answer { pointer-events: auto; }
+  .wheel-answer { position: absolute; right: var(--pad); width: 25.4vw; top: 188px; bottom: 96px; grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; gap: 0; }
+  .wheel-said { align-content: center; }
+  /* The other conditions take the place of the verdict, so the button under the hand stays where it is. */
+  .wheel-acts { position: relative; }
+  .wheel-rest { position: absolute; left: 0; right: 0; bottom: 100%; max-height: calc(100svh - 386px); max-width: none; overflow-y: auto; overscroll-behavior: contain; background: var(--ink); margin-bottom: 16px; padding: 0 10px 0 0; }
+  .wheel-answer:not(:has(.wheel-note)) .wheel-rest { max-height: calc(100svh - 304px); }
+  .wheel-rest::-webkit-scrollbar { width: 6px; background: #ffffff24; }
+  .wheel-rest::-webkit-scrollbar-thumb { background: var(--mark); }
+  .wheel-answer:has([open]) .wheel-said { visibility: hidden; }
+  /* One long scale along the foot of the drum, a length for each claim. */
+  .wheel-names.scale { display: flex; flex-wrap: nowrap; position: absolute; left: 0; right: 0; bottom: 0; padding: 10px var(--pad) 20px; background: var(--ink); --bar: var(--mark); }
+  .wheel-names button { flex: 1 1 0; min-width: 0; }
+}
+/* The drum shows the claims now. The words stay in the page for readers and search. */
+.wheel[data-pin][data-scene='live'] .wheel-list .wheel-claim { opacity: 0; }
+
+@media (min-width: 1000px) and (max-height: 760px) {
+  .wheel[data-pin]:not([data-scene='nogl']) {
+    .wheel-answer { top: 170px; bottom: 82px; }
+    .wheel-said { gap: 14px; }
+    .wheel-row { gap: 5px; }
+    .wheel-why, .wheel-note { font-size: 16px; line-height: 1.32; }
+    .wheel-said blockquote[data-size='l'] { font-size: 26px; }
+    .wheel-note { margin-bottom: 8px !important; }
+    .wheel-rest { gap: 10px; margin-bottom: 10px; max-height: calc(100svh - 372px); }
+    .wheel-answer:not(:has(.wheel-note)) .wheel-rest { max-height: calc(100svh - 296px); }
+    .wheel-said blockquote[data-size='m'] { font-size: 19px; line-height: 1.24; }
+  }
+}
+/* A phone and a tablet: the heading goes by first, then the drum stands above its answer. */
+@media (max-width: 999px) {
+  .wheel[data-pin]:not([data-scene='nogl']) {
+    display: block; height: 300svh;
+    .wheel-head { position: static; height: auto; width: auto; margin: 0; padding: 92px var(--pad) 12px; }
+    .wheel-stage { --room: 42; }
+    .wheel-hold { inset: 0 0 58% 0; }
+    .wheel-names.scale { display: none; }
+    .wheel-claim { top: 21%; width: auto; right: var(--pad); }
+    .wheel-answer { left: var(--pad); width: auto; top: calc((var(--room) + 1) * 1svh); bottom: 14px; }
+    .wheel-said { align-content: start; gap: 18px; }
+    /* Two short lines fit under the drum. A whole sentence takes the drum's place. */
+    .wheel-rest.wheel-rest { left: calc(var(--pad) * -1); right: calc(var(--pad) * -1); max-height: none; margin: 0; padding: 0 var(--pad) 22px; align-content: end; overflow: visible; }
+    .wheel-rest[data-long] { height: 100svh; }
+  }
+}
+@media (min-width: 640px) and (max-width: 999px) and (min-height: 900px) {
+  .wheel[data-pin]:not([data-scene='nogl']) {
+    .wheel-stage { --room: 54; }
+    .wheel-hold { bottom: 46%; }
+    .wheel-claim { top: 27%; }
+    .wheel-said { gap: 26px; }
+    .wheel-said blockquote[data-size='l'] { font-size: 40px; }
+    .wheel-why, .wheel-note { font-size: 19px; max-width: 54ch; }
+  }
+}

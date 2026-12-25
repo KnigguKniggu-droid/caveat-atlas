@@ -1,0 +1,98 @@
+.tst { --gap: clamp(20px, 2.2vw, 32px); --unit: clamp(4px, .53vw, 10px); min-height: calc(100svh - 88px); padding: clamp(92px, 12.5svh, 150px) var(--pad) clamp(28px, 5svh, 56px); background: var(--sheet); color: var(--ink); font-family: var(--sans); font-size: var(--body); line-height: 1.45; }
+.tst p { margin: 0; text-wrap: pretty; }
+.tst p > a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.tst h1 { max-width: 19ch; margin: 0; font: 850 clamp(34px, min(5.6vw, 10.4svh), 104px)/.95 var(--wide); letter-spacing: -.055em; text-wrap: balance; }
+/* The word does not break at its hyphen. */
+.tst h1 span { white-space: nowrap; }
+.tst-who { max-width: 58ch; padding-top: clamp(20px, 3.4svh, 36px); }
+
+/* The list: large names, and one of them open at a time. */
+.tst-list { margin: clamp(32px, 6svh, 72px) 0 clamp(16px, 3svh, 32px); border-bottom: 3px solid var(--ink); overflow-anchor: none; }
+.tst-part { border-top: 3px solid var(--ink); scroll-margin-top: 0; }
+.tst summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; list-style: none; cursor: pointer; }
+.tst summary::-webkit-details-marker { display: none; }
+.tst summary > * { margin: 0; font-family: var(--wide); font-weight: 850; letter-spacing: -.055em; line-height: 1; transition: transform .4s var(--out); }
+.tst-part > summary { min-height: clamp(58px, 8.4svh, 84px); }
+.tst-part h2 { font-size: clamp(25px, 2.9vw, 54px); }
+/* The compass star of the small controls: it turns when the part opens. */
+.tst summary::after { content: ''; flex: none; width: 24px; height: 24px; background: var(--sea); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); transition: rotate .5s var(--out); }
+.tst [open] > summary::after { rotate: 45deg; }
+.tst [open] > summary > *, .tst summary:focus-visible > * { color: var(--sea); }
+.tst summary:focus-visible > * { transform: translateX(14px); }
+.tst summary:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .tst summary:hover > * { color: var(--sea); transform: translateX(14px); } .tst details:not([open]) > summary:hover::after { rotate: 90deg; } }
+@media (prefers-reduced-motion: no-preference) { .tst [open] > :not(summary) { animation: tst-open .45s var(--out); } }
+@keyframes tst-open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+html[data-motion='still'] .tst [open] > :not(summary) { animation: none; }
+html[data-motion='still'] .tst summary > *, html[data-motion='still'] .tst summary::after { transition: none; }
+.tst-in { padding: clamp(10px, 2svh, 24px) 0 clamp(40px, 7svh, 76px); }
+.tst-in > p:not(.tst-out) { max-width: 60ch; }
+.tst-in > p + p { margin-top: 1em; }
+
+/* The two tables. In the first, every square is one judgement. In the second, the length of a bar is the number of checks. */
+.tst table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tst caption { padding-bottom: clamp(22px, 3.4svh, 36px); text-align: left; }
+.tst :is(th, td) { padding: 0 var(--gap) clamp(18px, 3svh, 34px) 0; text-align: left; vertical-align: top; }
+.tst thead th { padding-bottom: 18px; font-size: 16px; font-weight: 600; line-height: 1.2; vertical-align: bottom; }
+.tst i[data-on] { background: currentColor; }
+.tst-of { display: block; font: 800 clamp(20px, 2.2vw, 38px)/1 var(--wide); letter-spacing: -.045em; white-space: nowrap; }
+.tst-blind tbody th { font: 800 clamp(20px, 2.2vw, 38px)/1 var(--wide); letter-spacing: -.045em; }
+.tst-blind th:nth-child(1) { width: 21%; } .tst-blind th:nth-child(2) { width: 17.5%; } .tst-blind th:nth-child(3) { width: 42%; }
+.tst table :is(th, td):last-child { padding-right: 0; }
+.tst-mini { display: flex; max-width: 100%; margin-top: 10px; }
+.tst-mini i { flex: none; width: calc(var(--unit) + 2px); height: 20px; margin-right: -2px; border: 2px solid var(--ink); }
+.tst-daily th:first-child { width: 42%; }
+.tst-daily .tst-of { font-size: clamp(26px, min(3.2vw, 5svh), 60px); font-weight: 900; }
+.tst .tst-daily tbody :is(th, td) { vertical-align: baseline; }
+.tst .tst-daily tbody th { padding-right: 6%; font: 400 clamp(17px, 1.4vw, 23px)/1.3 var(--sans); text-wrap: balance; }
+.tst-len { display: flex; min-width: 8px; height: 20px; margin-top: 10px; }
+.tst-len i { flex: 0 1 0; min-width: 5px; border: 2px solid var(--ink); }
+.tst-len i[data-on] { background: var(--ink); }
+.tst-len i + i { border-left: 0; }
+
+/* The rules that were left out: each result is a map scale of one length, filled as far as the rules came. */
+.tst .tst-out { display: grid; gap: clamp(20px, 3.4svh, 40px); margin-inline: calc(var(--pad) * -1); padding: clamp(28px, 5svh, 56px) var(--pad); background: var(--sea); color: #fff; }
+.tst-out b { max-width: 17ch; font: 850 clamp(34px, min(5.6vw, 10svh), 104px)/.94 var(--wide); letter-spacing: -.055em; color: var(--mark); text-wrap: balance; }
+.tst-try { display: grid; gap: 10px; }
+.tst-try > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6em; }
+.tst-try strong { font: 850 clamp(30px, 3.6vw, 66px)/1.05 var(--wide); letter-spacing: -.05em; color: var(--mark); }
+.tst-bar { display: flex; height: clamp(24px, 3.6svh, 36px); border: 3px solid var(--mark); }
+.tst-bar i { flex: 1 1 0; border-right: 1px solid var(--mark); }
+.tst-bar i:last-child { border-right: 0; }
+.tst-bar i[data-on] { background: var(--mark); border-color: var(--sea); }
+
+/* The models are a list inside the list. The number that decided the matter is the largest thing in each text. */
+.tst-model { border-top: 1px solid var(--rule); }
+.tst-model:first-of-type { border-top: 0; }
+.tst-model > summary { min-height: 54px; }
+.tst-model h3 { font-size: clamp(18px, 1.5vw, 26px); letter-spacing: -.045em; line-height: 1.1; }
+.tst-model > summary::after { width: 18px; height: 18px; margin-right: 3px; }
+/* The plate runs to both edges of the page and its lines stay short. */
+.tst .tst-model > p { margin-inline: calc(var(--pad) * -1); padding: clamp(24px, 4svh, 48px) max(var(--pad), 100% - 58ch) clamp(28px, 4.6svh, 52px) var(--pad); background: var(--sea); color: #fff; }
+.tst-model strong { display: block; margin: .2em 0 .22em -.04em; font: 900 clamp(48px, 9vw, 166px)/.86 var(--wide); letter-spacing: -.058em; white-space: nowrap; color: var(--mark); }
+.tst-model:last-of-type strong { width: 14ch; white-space: normal; font-size: clamp(34px, 5vw, 92px); line-height: .96; text-wrap: balance; }
+
+@media (max-width: 799px) {
+  .tst { --unit: 5px; }
+  .tst h1 { font-size: clamp(31px, 9.4vw, 68px); }
+  .tst :is(th, td) { padding: 0 8px 24px 0; }
+  .tst thead th { font-size: 15px; }
+  .tst-blind th:nth-child(1) { width: 27%; } .tst-blind th:nth-child(n+2) { width: 24.3%; }
+  .tst-blind tbody th { font-size: 17px; line-height: 1.1; }
+  .tst-blind .tst-of { font: 700 17px/1.1 var(--sans); letter-spacing: -.01em; white-space: normal; }
+  .tst-blind .tst-mini { flex-wrap: wrap; row-gap: 3px; max-width: min(100%, 144px); }
+  .tst-blind .tst-mini i { width: 9px; height: 14px; }
+  .tst-daily th:first-child { width: 48%; }
+  .tst .tst-daily tbody th { padding-right: 14px; }
+  .tst-daily .tst-of { font-size: clamp(20px, 6.5vw, 34px); }
+  .tst-bar i { border-right-width: 0; }
+  .tst-model strong { font-size: 13.4vw; }
+  .tst-model:last-of-type strong { width: auto; font-size: 9.4vw; }
+}
+@media (max-width: 360px) {
+  .tst-blind th:nth-child(1), .tst-blind th:nth-child(2) { width: 24.5%; } .tst-blind th:nth-child(3) { width: 22.5%; } .tst-blind th:nth-child(4) { width: 28.5%; }
+  .tst-blind tbody th { font: 700 15px/1.15 var(--sans); letter-spacing: -.01em; }
+  .tst-blind .tst-of { font-size: 15px; letter-spacing: -.03em; }
+  .tst .tst-blind :is(th, td) { padding-right: 2px; }
+  .tst .tst-blind thead th { letter-spacing: -.045em; }
+}

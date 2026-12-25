@@ -1,0 +1,31 @@
+/* ---------- credits: one name open at a time, then the sentence that matters and the name of the map ---------- */
+.credits-sheet { background: var(--ink); color: #fff; font-family: var(--sans); overflow-x: clip; }
+.credits-sheet :focus-visible { outline-color: var(--mark); }
+.credits-top { box-sizing: border-box; min-height: 100svh; padding: clamp(92px, 13svh, 150px) var(--pad) 40px; }
+.credits-sheet h1 { margin: 0 0 clamp(28px, 6svh, 72px) -.045em; font: 900 clamp(68px, min(14vw, 19svh), 300px)/.8 var(--wide); letter-spacing: -.06em; }
+.credits-sheet .entry b { display: block; margin-bottom: 3px; font: 800 19px/1.2 var(--wide); letter-spacing: -.045em; color: #fff; }
+.credits-end { overflow: clip; view-timeline: --lift block; }
+.credits-under { container-type: inline-size; margin: 0 var(--pad); padding: clamp(56px, 11svh, 120px) 0 calc(var(--pad) * .8); }
+/* The page lifts off, and the end is already lying there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion='still']) .credits-under { animation: lift linear both; animation-timeline: --lift; animation-range: entry 0% entry 100%; }
+  }
+}
+@keyframes lift { from { transform: translateY(-34svh); } to { transform: none; } }
+/* The one sentence here that matters for a result is set as large as a heading. */
+.credits-rule { margin: 0; font: 900 clamp(34px, 6.05cqi, 118px)/.95 var(--wide); letter-spacing: -.055em; text-wrap: balance; }
+
+/* 9.189 em is the measured ink of the line, from the edge of C to the edge of S, so it fills the column exactly at any size. */
+.credits-mark { margin: clamp(64px, 14svh, 160px) 0 0 -.02em; display: flex; font-family: var(--wide); font-size: calc(100cqi / 9.189); font-weight: 900; line-height: 1; color: var(--mark); white-space: nowrap; touch-action: pan-y; user-select: none; cursor: default; }
+.credits-word { display: flex; }
+.credits-box { position: relative; display: block; height: .74em; flex: none; }
+.credits-box > span { position: absolute; top: -.125em; transform: translateX(-50%); pointer-events: none; }
+
+@media (max-width: 899px) { .credits-top { min-height: 0; } .credits-rule { font-size: clamp(34px, 10.2cqi, 76px); } }
+@media (max-width: 699px) {
+  .credits-sheet h1 { font-size: 22vw; }
+  .credits-mark { flex-direction: column; margin-left: 0; font-size: inherit; gap: 9px; }
+  .credits-space { display: none; }
+  .credits-word { margin-left: -.02em; font-size: calc(100cqi / (var(--em) - .045)); }
+}

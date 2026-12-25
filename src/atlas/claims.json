@@ -1,0 +1,262 @@
+[
+ {
+  "slug": "handwriting",
+  "name": "Handwriting",
+  "claim": "Handwriting helps children remember more than typing",
+  "paperId": "10.3389/fpsyg.2023.1219945",
+  "saved": "December 25, 2026",
+  "paper": {
+   "title": "Handwriting but not typewriting leads to widespread brain connectivity: a high-density EEG study with implications for the classroom",
+   "authors": "Van der Weel FRR, Van der Meer ALH",
+   "journal": "Frontiers in psychology",
+   "year": "2023",
+   "licence": "CC BY",
+   "url": "https://doi.org/10.3389/fpsyg.2023.1219945"
+  },
+  "rows": [
+   {
+    "key": "population",
+    "status": "different",
+    "claim": "children",
+    "quote": "Forty university students",
+    "why": "The claim says children. The study's own participants were adults."
+   },
+   {
+    "key": "method",
+    "status": "same",
+    "claim": "Handwriting",
+    "quote": "The present study performed a brain connectivity analysis to investigate the underlying neural networks involved in tasks of handwriting and typewriting.",
+    "why": ""
+   },
+   {
+    "key": "setting",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   },
+   {
+    "key": "measure",
+    "status": "different",
+    "claim": "remember",
+    "quote": "Brain electrical activity",
+    "why": "The claim says remember. We found no test of that in the study's own methods or results."
+   },
+   {
+    "key": "value",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   }
+  ]
+ },
+ {
+  "slug": "fasting",
+  "name": "16:8 fasting",
+  "claim": "16:8 fasting cuts fat in women without costing muscle",
+  "paperId": "10.1186/s12967-016-1044-0",
+  "saved": "December 25, 2026",
+  "paper": {
+   "title": "Effects of eight weeks of time-restricted feeding (16/8) on basal metabolism, maximal strength, body composition, inflammation, and cardiovascular risk factors in resistance-trained males",
+   "authors": "Moro T, Tinsley G, Bianco A, Marcolin G, Pacelli QF, Battaglia G, Palma A, Gentil P, Neri M, Paoli A",
+   "journal": "Journal of translational medicine",
+   "year": "2016",
+   "licence": "CC BY",
+   "url": "https://doi.org/10.1186/s12967-016-1044-0"
+  },
+  "rows": [
+   {
+    "key": "population",
+    "status": "different",
+    "claim": "women",
+    "quote": "Thirty-four resistance-trained males",
+    "why": "The claim says women. The study's own participants were men or boys."
+   },
+   {
+    "key": "method",
+    "status": "same",
+    "claim": "fasting",
+    "quote": "TRF subjects consumed 100 % of their energy needs in an 8-h period of time each day, with their caloric intake divided into three meals consumed at 1 p.m., 4 p.m., and 8 p.m. The remaining 16 h per 24-h period made up the fasting period.",
+    "why": ""
+   },
+   {
+    "key": "setting",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   },
+   {
+    "key": "measure",
+    "status": "same",
+    "claim": "fat",
+    "quote": "Our results suggest that an intermittent fasting program in which all calories are consumed in an 8-h window each day, in conjunction with resistance training, could improve some health-related biomarkers, decrease fat mass, and maintain muscle mass in resistance-trained males.",
+    "why": ""
+   },
+   {
+    "key": "value",
+    "status": "same",
+    "claim": "8",
+    "quote": "In conclusion, our results suggest that the modified IF employed in this study: TRF with 16 h of fasting and 8 h of feeding, could be beneficial in resistance trained individuals to improve health-related biomarkers, decrease fat mass, and at least maintain muscle mass.",
+    "why": ""
+   }
+  ]
+ },
+ {
+  "slug": "blue-light",
+  "name": "Blue light",
+  "claim": "Blue light from your phone kills cells in your eyes",
+  "paperId": "10.1038/s41598-018-28254-8",
+  "saved": "December 25, 2026",
+  "paper": {
+   "title": "Blue light excited retinal intercepts cellular signaling",
+   "authors": "Ratnayake K, Payton JL, Lakmal OH, Karunarathne A",
+   "journal": "Scientific reports",
+   "year": "2018",
+   "licence": "CC BY",
+   "url": "https://doi.org/10.1038/s41598-018-28254-8"
+  },
+  "rows": [
+   {
+    "key": "population",
+    "status": "different",
+    "claim": "cells in your eyes",
+    "quote": "HeLa cells (ATCC, Manassas, VA) were cultured in minimum essential medium (MEM) (CellGro) supplemented with 10% dialyzed fetal bovine serum (DFBS) (Atlanta Biologicals), in the presence of 1% penicillin−streptomycin (PS) in 35 mm/60 mm/100 mm tissue culture dishes at 37 °C in a 5% CO2 humidified incubator.",
+    "why": "The claim says cells in your eyes. The study used cells in a dish."
+   },
+   {
+    "key": "method",
+    "status": "same",
+    "claim": "Blue light",
+    "quote": "Unless specified, all the experiments henceforward employed blue light with the power of 4.86 µW to excite retinal.",
+    "why": ""
+   },
+   {
+    "key": "setting",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   },
+   {
+    "key": "measure",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   },
+   {
+    "key": "value",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   }
+  ]
+ },
+ {
+  "slug": "phone",
+  "name": "Phone on desk",
+  "claim": "Just having your phone on the desk makes you forget things",
+  "paperId": "10.1038/s41598-023-36256-4",
+  "saved": "December 25, 2026",
+  "paper": {
+   "title": "The mere presence of a smartphone reduces basal attentional performance",
+   "authors": "Skowronek J, Seifert A, Lindberg S",
+   "journal": "Scientific reports",
+   "year": "2023",
+   "licence": "CC BY",
+   "url": "https://doi.org/10.1038/s41598-023-36256-4"
+  },
+  "rows": [
+   {
+    "key": "population",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   },
+   {
+    "key": "method",
+    "status": "same",
+    "claim": "phone",
+    "quote": "The results of the conducted experiment imply that the mere presence of a smartphone results in lower cognitive performance, which supports the hypothesis of the smartphone presence using limited cognitive resources.",
+    "why": ""
+   },
+   {
+    "key": "setting",
+    "status": "same",
+    "claim": "on the desk",
+    "quote": "Participants in the smartphone condition are asked to place their smartphone on their desk during the test.",
+    "why": ""
+   },
+   {
+    "key": "measure",
+    "status": "not-stated",
+    "claim": "forget",
+    "quote": "Participants in the smartphone condition are asked to place their smartphone on their desk during the test.",
+    "why": "We could not decide this one. Does this sentence fit “forget”?"
+   },
+   {
+    "key": "value",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   }
+  ]
+ },
+ {
+  "slug": "learning-styles",
+  "name": "Learning styles",
+  "claim": "For fifth graders, matching lessons to learning style did not boost comprehension",
+  "paperId": "10.3389/fpsyg.2020.00164",
+  "saved": "December 25, 2026",
+  "paper": {
+   "title": "Providing Instruction Based on Students’ Learning Style Preferences Does Not Improve Learning",
+   "authors": "Rogowsky BA, Calhoun BM, Tallal P",
+   "journal": "Frontiers in psychology",
+   "year": "2020",
+   "licence": "CC BY",
+   "url": "https://doi.org/10.3389/fpsyg.2020.00164"
+  },
+  "rows": [
+   {
+    "key": "population",
+    "status": "same",
+    "claim": "fifth graders",
+    "quote": "Eligible participants included the entire population of 5th graders",
+    "why": ""
+   },
+   {
+    "key": "method",
+    "status": "same",
+    "claim": "learning style",
+    "quote": "The goal of this study was to determine whether there was an interaction between learning style preference (auditory, visual) and the modality of the most effective instruction.",
+    "why": ""
+   },
+   {
+    "key": "setting",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   },
+   {
+    "key": "measure",
+    "status": "same",
+    "claim": "comprehension",
+    "quote": "Fifth graders with a visual learning style scored higher than those with an auditory learning style on listening and reading comprehension measures.",
+    "why": ""
+   },
+   {
+    "key": "value",
+    "status": "not-in-claim",
+    "claim": null,
+    "quote": null,
+    "why": ""
+   }
+  ]
+ }
+]

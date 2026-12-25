@@ -1,0 +1,8 @@
+/* What a visitor can ask for: closed until pressed, and the star turns when it opens. */
+.more > summary { width: fit-content; list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more[open] > summary::before { rotate: 45deg; }
+.more > :not(summary) { max-width: 62ch; }
+@media (prefers-reduced-motion: no-preference) { .more[open] > :not(summary) { animation: more-open .38s var(--out); } }
+@keyframes more-open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+html[data-motion='still'] .more[open] > :not(summary) { animation: none; }

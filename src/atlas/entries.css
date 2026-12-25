@@ -1,0 +1,31 @@
+/* A quiet list: thin names, one open at a time. The open name takes all the ink, and its words stand beside it. */
+.entries { --row: clamp(66px, 9.6svh, 100px); --names: 44%; }
+.entry { border-top: 1px solid #ffffff3d; }
+.entries > .entry:last-child { border-bottom: 1px solid #ffffff3d; }
+.entry > summary { display: flex; align-items: center; justify-content: space-between; width: var(--names); min-height: var(--row); padding-right: clamp(28px, 4vw, 70px); list-style: none; cursor: pointer; }
+.entry > summary::-webkit-details-marker { display: none; }
+.entry h2 { margin: 0; font: 250 clamp(27px, 3.05vw, 58px)/1 var(--wide); letter-spacing: -.055em; white-space: nowrap; }
+.entry[open] h2, .entry > summary:focus-visible h2 { font-weight: 900; }
+.entry[open] h2 { color: var(--mark); }
+/* The same star as on the other small controls: a quarter of a turn when it opens. */
+.entry > summary::after { content: ''; flex: none; width: 24px; height: 24px; background: var(--sea-pale); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); transition: rotate .5s var(--out); }
+.entry[open] > summary::after { rotate: 45deg; background: var(--mark); }
+.entry > summary:focus-visible::after { rotate: 90deg; }
+@media (hover: hover) { .entry > summary:hover h2 { font-weight: 900; } .entry:not([open]) > summary:hover::after { rotate: 90deg; } }
+.entry > div { max-width: 62ch; margin: calc(var(--row) * -1) 0 0 var(--names); padding: clamp(18px, 2.6svh, 28px) 0 clamp(26px, 4svh, 44px); font: 400 18px/1.45 var(--sans); color: #dededa; }
+.entry p { margin: 0; text-wrap: pretty; }
+.entry p + p { margin-top: 14px; }
+.entry a { color: var(--sea-pale); text-decoration-thickness: 1px; text-underline-offset: 4px; transition: color .16s; }
+.entry a:is(:hover, :focus-visible) { color: var(--mark); }
+@media (prefers-reduced-motion: no-preference) { .entry[open] > div { animation: entry-open .42s var(--out); } }
+@keyframes entry-open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+html[data-motion='still'] .entry[open] > div { animation: none; }
+html[data-motion='still'] .entry > summary::after { transition: none; }
+
+@media (max-width: 899px) {
+  .entries { --row: 70px; --names: 100%; }
+  .entry > summary { padding-right: 0; }
+  .entry h2 { font-size: clamp(25px, 7.6vw, 46px); }
+  .entry > div { margin: 0; padding: 4px 0 30px; }
+  .entry a { padding-block: 3px; }
+}

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { hold } from '@/atlas/core';
 import { mayShow } from './load';
 import type { Paper, Row, Section } from './types';
 
@@ -8,28 +9,32 @@ const COVERAGE = { 'full-text': 'Full text', abstract: 'Abstract only', pasted: 
 const LICENCES: Record<string, string> = { 'CC BY': 'by/4.0', 'CC BY-SA': 'by-sa/4.0', 'CC BY-NC': 'by-nc/4.0', 'CC BY-NC-SA': 'by-nc-sa/4.0', 'CC BY-NC-ND': 'by-nc-nd/4.0', 'CC BY-ND': 'by-nd/4.0' };
 const licenceUrl = (name: string) => /^CC0/i.test(name) ? 'https://creativecommons.org/publicdomain/zero/1.0/' : LICENCES[name.toUpperCase().replace(/ \d.*$/, '')] ? `https://creativecommons.org/licenses/${LICENCES[name.toUpperCase().replace(/ \d.*$/, '')]}/` : '';
 
-export function PaperSheet({ paper, rows, current, loading }: { paper: Paper | null; rows: Row[]; current: Row | null; loading: boolean }) {
-  const sheet = useRef<HTMLElement>(null);
+export type Room = { open(): void };
+
+/** The text of the paper with the proof marked in place. It lies beside the page until the reader asks for it. */
+export function PaperSheet({ paper, rows, current, ref }: { paper: Paper | null; rows: Row[]; current: Row | null; ref: Ref<Room> }) {
+  const room = useRef<HTMLDialogElement>(null), sheet = useRef<HTMLElement>(null), [open, setOpen] = useState(false);
   const bySentence = useMemo(() => {
     const map = new Map<string, Row[]>();
     for (const row of rows) if (row.paper) map.set(row.paper.sentenceId, [...(map.get(row.paper.sentenceId) ?? []), row]);
     return map;
   }, [rows]);
   const target = current?.paper?.sentenceId;
+  useImperativeHandle(ref, () => ({ open: () => { if (!room.current || room.current.open) return; hold(true); room.current.showModal(); setOpen(true); } }), []);
+  useEffect(() => () => hold(false), []);
 
-  useEffect(() => { sheet.current?.scrollTo({ top: 0 }); }, [paper]);
+  // It opens at the sentence, a third of the way down.
   useEffect(() => {
     const box = sheet.current, line = target ? box?.querySelector<HTMLElement>(`[data-id="${CSS.escape(target)}"]`) : null;
-    if (!box || !line) return;
-    const top = line.offsetTop - box.scrollTop;
-    if (top > 60 && top + line.offsetHeight < box.clientHeight - 20) return;
-    box.scrollTo({ top: line.offsetTop - box.clientHeight * 0.34, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }, [target, paper]);
+    if (open && box && line) box.scrollTo({ top: line.offsetTop - box.clientHeight * 0.34, behavior: 'instant' });
+  }, [open, target, paper]);
 
-  if (loading || !paper) return <article className="paper" aria-busy={loading}><p className="blank">{loading ? 'Opening the paper' : 'The paper text appears here, with the proof marked in place.'}</p></article>;
+  if (!paper) return null;
   const whole = mayShow(paper), used = (s: Section) => ({ ...s, sentences: s.sentences.filter(x => bySentence.has(x.id)) });
   const sections = (whole ? paper.sections : paper.sections.map(used)).filter(s => s.sentences.length);
   return (
+    <dialog ref={room} className="paper-room" aria-label="Paper text" onClose={() => { hold(false); setOpen(false); }} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+    <button type="button" className="quiet" onClick={() => room.current?.close()}>Close the paper text</button>
     <article className="paper" ref={sheet} tabIndex={0} aria-label={`Paper text: ${paper.title}`}>
       <p className="meta">
         <b>{paper.source === 'PDF' ? 'Text of your PDF' : COVERAGE[paper.coverage]}</b>
@@ -37,7 +42,7 @@ export function PaperSheet({ paper, rows, current, loading }: { paper: Paper | n
         {paper.licence && (licenceUrl(paper.licence) ? <a href={licenceUrl(paper.licence)} target="_blank" rel="noreferrer">{paper.licence}</a> : <span>{paper.licence}</span>)}
         {(paper.coverage !== 'pasted' || paper.retracted !== undefined) && !paper.retracted && <span>{paper.retracted === false ? 'No retraction notice found' : 'Retraction status unknown'}</span>}
       </p>
-      {paper.retracted && <p className="retracted" role="alert">This paper has been retracted. Do not rely on it.</p>}
+      {paper.retracted && <p className="retracted">This paper has been retracted. Do not rely on it.</p>}
       <h2>{paper.url ? <a href={paper.url} target="_blank" rel="noreferrer">{paper.title}</a> : paper.title}</h2>
       {paper.authors && <p className="authors">{paper.authors.length > 130 ? paper.authors.split(', ').slice(0, 4).join(', ') + ' and others' : paper.authors}. Highlights added by us.</p>}
       {paper.note && <p className="partial">{paper.note.text} <a href={paper.note.url} target="_blank" rel="noreferrer">Open it on arXiv</a>.</p>}
@@ -52,6 +57,7 @@ export function PaperSheet({ paper, rows, current, loading }: { paper: Paper | n
         </section>
       ))}
     </article>
+    </dialog>
   );
 }
 

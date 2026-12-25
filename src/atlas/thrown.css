@@ -1,0 +1,67 @@
+.thrown { background: var(--ink); color: #fff; }
+.thrown h2 { margin: 0; padding: clamp(84px, 9vw, 140px) var(--pad) clamp(48px, 7vw, 120px); font-family: var(--wide); font-size: clamp(31px, 9.3vw, 176px); font-weight: 880; line-height: .9; letter-spacing: -.055em; text-wrap: balance; }
+
+/* The strips slide past the edge of the sheet, over the black, and off the screen. */
+.thrown-stage { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100svh; padding: clamp(84px, 11svh, 110px) var(--pad) clamp(28px, 4svh, 48px); overflow: hidden; overflow: clip; }
+.thrown-stage :focus-visible { outline-color: var(--mark); }
+
+.thrown-edit label { display: block; font: 600 17px/1.3 var(--sans); }
+.thrown-edit textarea { display: block; width: 100%; margin: 0; padding: 6px 0 10px; border: 0; border-bottom: 3px solid #fff; border-radius: 0; background: none; color: #fff; caret-color: var(--mark); font: 400 clamp(25px, 2.85vw, 50px)/1.16 var(--text); letter-spacing: -.012em; resize: none; field-sizing: content; transition: border-color .2s; }
+.thrown-edit textarea:focus-visible { outline: 0; border-color: var(--mark); box-shadow: 0 3px 0 var(--mark); }
+.thrown-edit textarea::selection { background: var(--mark); color: var(--ink); }
+
+/* Three changes to try: the paper's word, an arrow, our word. */
+.thrown-swaps { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(28px, 4vw, 68px); margin: 8px 0 clamp(18px, 3svh, 34px); }
+.thrown-swaps button:not(.quiet) { display: inline-flex; align-items: center; gap: 12px; min-height: 54px; margin: 0; padding: 0; border: 0; background: none; color: #fff; font-size: clamp(22px, 1.8vw, 28px); line-height: 1; text-align: left; white-space: nowrap; }
+.thrown-theirs { font-family: var(--text); font-size: 1.1em; letter-spacing: -.01em; }
+.thrown-ours { font-family: var(--wide); font-weight: 750; letter-spacing: -.05em; }
+.thrown-arrow { flex: none; position: relative; width: 42px; height: 18px; margin-right: 6px; color: var(--sea-pale); }
+.thrown-arrow::before { content: ''; position: absolute; inset: 7.5px 12px 7.5px 0; background: currentColor; transform-origin: 0 50%; transition: transform .34s var(--out); }
+.thrown-arrow::after { content: ''; position: absolute; right: 0; top: 0; width: 18px; height: 18px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%, 26% 50%); transition: transform .34s var(--out); }
+.thrown-swaps button:focus-visible .thrown-arrow::before { transform: scaleX(1.3); }
+.thrown-swaps button:focus-visible .thrown-arrow::after { transform: translateX(9px); }
+@media (hover: hover) { 
+  .thrown-swaps button:hover:not([aria-disabled='true']) .thrown-arrow::before { transform: scaleX(1.3); }
+  .thrown-swaps button:hover:not([aria-disabled='true']) .thrown-arrow::after { transform: translateX(9px); }
+}
+.thrown-swaps button[aria-disabled='true'] { cursor: default; color: #9a9a93; }
+.thrown-swaps button[aria-disabled='true'] .thrown-arrow { color: #6d6d66; }
+.thrown-swaps .thrown-back { margin-left: auto; }
+.thrown-back:not([aria-disabled='true'])::before { background: var(--sea-pale); }
+.thrown-back[aria-disabled='true']:hover::before { rotate: none; }
+
+/* The sheet runs in from the left edge of the screen and stops short of the right one. */
+.thrown-sheet { --edge: var(--pad); flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; gap: clamp(20px, 3svh, 36px); margin: 0 clamp(20px, 9vw, 170px) 0 calc(-1 * var(--pad)); padding: clamp(20px, 3.4svh, 40px) var(--edge); background: var(--sheet); color: var(--ink); }
+.thrown-print { position: relative; }
+.thrown-quote, .thrown-strip { margin: 0; font-family: var(--wide); font-size: clamp(27px, min(5.4vw, 9.6svh), 112px); font-weight: 850; line-height: 1.08; letter-spacing: -.055em; }
+.thrown-quote { position: relative; text-wrap: balance; }
+.thrown-word { white-space: nowrap; }
+.thrown-strips { visibility: hidden; position: absolute; inset: 0 calc(-1 * var(--edge)); }
+.thrown-stage[data-cut] .thrown-quote { visibility: hidden; }
+.thrown-stage[data-cut] .thrown-strips { visibility: visible; }
+.thrown-hole { position: absolute; left: 0; right: 0; background: var(--ink); opacity: var(--cut); }
+.thrown-strip { position: absolute; left: 0; right: 0; padding-left: var(--edge); background: var(--sheet); white-space: nowrap; clip-path: inset(calc(var(--cut) * 1.5px) 0); will-change: transform; }
+.thrown-strip i { position: absolute; top: 52%; height: .1em; margin-left: -.05em; padding-right: .06em; box-sizing: content-box; background: var(--ink); transform-origin: 0 50%; }
+
+.thrown-source { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px clamp(24px, 4vw, 64px); align-items: end; font: 400 17px/1.35 var(--text); text-wrap: pretty; }
+.thrown-source p { margin: 0; max-width: 58ch; }
+.thrown-source b { font-weight: 600; }
+
+.thrown-say { margin: clamp(16px, 2.6svh, 30px) 0 0; min-height: 1em; font: 800 clamp(25px, 3.5vw, 64px)/1 var(--wide); letter-spacing: -.055em; text-wrap: balance; }
+.thrown-stage[data-kept='true'] .thrown-say { color: var(--mark); }
+
+@media (min-width: 601px) and (max-width: 999px) and (min-height: 900px) { .thrown-quote, .thrown-strip { font-size: 7.6vw; } }
+@media (max-width: 600px) {
+  .thrown-stage { padding-top: 78px; }
+  .thrown-swaps { flex-direction: column; align-items: flex-start; gap: 0; }
+  .thrown-swaps button:not(.quiet) { min-height: 46px; }
+  .thrown-swaps .thrown-back { margin-left: 0; min-height: 46px; }
+  .thrown-quote, .thrown-strip { font-size: clamp(27px, 9.2vw, 56px); }
+  .thrown-source { grid-template-columns: minmax(0, 1fr); font-size: 15px; }
+  .thrown-sentence { display: none; }
+  /* The answer stands above the sheet here, or it would be below the screen. */
+  .thrown-sheet { order: 2; }
+  .thrown-say { margin: 0 0 18px; min-height: 2em; }
+}
+html[data-motion='still'] :is(.thrown-arrow, .thrown-back)::before, html[data-motion='still'] .thrown-arrow::after { transition: none; }
+@media (prefers-reduced-motion: reduce) { :is(.thrown-arrow, .thrown-back)::before, .thrown-arrow::after { transition: none; } }

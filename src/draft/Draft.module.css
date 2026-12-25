@@ -1,29 +1,186 @@
-.section { padding: clamp(56px, 8vw, 104px) 40px; background: var(--ink); color: #fff; }
-.section h2 { margin: 0; font-size: clamp(34px, 5.4vw, 80px); line-height: 1; font-weight: 800; letter-spacing: -0.04em; text-wrap: balance; }
-.lead { margin: 18px 0 0; max-width: 60ch; font-size: 20px; line-height: 1.4; text-wrap: pretty; }
-.text { margin: 34px 0 0; max-width: 46ch; font-family: var(--text); font-size: clamp(22px, 2.5vw, 36px); line-height: 1.38; overflow-wrap: anywhere; white-space: pre-line; }
-.text mark { background: var(--diff); color: #fff; padding: 0 0.14em; }
-.edit { display: block; margin-top: 34px; font-weight: 650; }
-.edit textarea { display: block; width: 100%; max-width: 1000px; margin-top: 8px; padding: 16px 18px; border: 0; border-radius: 6px; background: #fff; color: var(--ink); font-family: var(--text); font-size: 20px; line-height: 1.45; resize: vertical; }
-.edit textarea:focus-visible, .plain:focus-visible, .section a:focus-visible { outline: 3px solid var(--mark); outline-offset: 3px; }
-.run { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 26px 0 0; }
-.run :global(.go) { flex: none; width: auto; white-space: nowrap; background: var(--mark); color: var(--ink); }
-.run :global(.go):disabled { opacity: 1; background: #4a4a4a; color: #fff; }
-.run p { flex: 1 1 300px; margin: 0; font-size: 15px; line-height: 1.45; }
-.plain { min-height: 44px; border: 0; background: none; color: #fff; padding: 0 4px; font-size: 16px; font-weight: 650; text-decoration: underline 2px; text-underline-offset: 5px; }
-.sum { margin: 44px 0 0; max-width: 22ch; font-size: clamp(26px, 3.2vw, 46px); line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
-.list { list-style: none; margin: 26px 0 0; padding: 0; }
-.list li { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 6px 32px; padding: 18px 0; border-top: 1px solid #ffffff52; }
-.list li > b { font-size: 18px; line-height: 1.3; }
-.list li[data-flag] > b { justify-self: start; align-self: start; background: var(--diff); padding: 3px 9px; }
-.list li[data-flag='read'] > b { background: var(--mark); color: var(--ink); }
-.list p { margin: 0 0 8px; max-width: 76ch; font-size: 18px; line-height: 1.42; }
-.proof em { font-style: normal; font-weight: 750; background: var(--diff); padding: 0 5px; }
-.proof q { font-family: var(--text); font-size: 19px; background: var(--mark); color: var(--ink); padding: 0 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.list .meta { font-size: 15px; color: #dcdcd6; }
-.meta a { color: #fff; text-underline-offset: 3px; }
-.mark { margin-top: 64px; max-width: 900px; }
-.mark h3 { margin: 0; font-size: clamp(24px, 2.6vw, 38px); line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
-.mark p { margin: 14px 0 0; font-size: 19px; line-height: 1.6; text-wrap: pretty; }
-.mark a { display: inline-block; background: var(--mark); color: var(--ink); font-weight: 750; text-decoration: none; padding: 2px 12px; border-radius: 6px; cursor: grab; }
-@media (max-width: 699px) { .section { padding-inline: 20px; } .list li { grid-template-columns: minmax(0, 1fr); } }
+/* The draft is a route: every cited sentence is a station on it, and one station is open at a time.
+   The first screen holds the draft, the second holds the route. */
+.section { --side: var(--pad); --below: clamp(72px, 9vw, 136px); --gap: clamp(40px, 5vw, 96px); background: var(--ink); color: #fff; }
+.section :is(a, button, .cited):focus-visible { outline: 3px solid var(--mark); outline-offset: 4px; }
+.page, .results { min-height: 100svh; }
+
+/* ---------- the draft ---------- */
+.page { display: grid; grid-template-rows: auto 1fr auto; padding: clamp(92px, 12svh, 140px) var(--side) clamp(28px, 5svh, 56px); }
+.head h1 { margin: 0; font: 850 clamp(36px, min(5.6vw, 10svh), 118px)/.94 var(--wide); letter-spacing: -.055em; text-wrap: balance; }
+.lead { margin: clamp(16px, 2.4svh, 24px) 0 0; max-width: 54ch; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.45; text-wrap: pretty; }
+
+.text { align-self: center; margin: clamp(32px, 6svh, 72px) 0; font-family: var(--text); font-size: clamp(25px, min(3.7vw, 6.2svh), 74px); line-height: 1.26; overflow-wrap: anywhere; white-space: pre-line; }
+.text[data-size='m'] { max-width: 46em; font-size: clamp(22px, min(2.2vw, 4.2svh), 42px); line-height: 1.36; }
+.text[data-size='s'] { font-size: clamp(19px, 1.5vw, 28px); line-height: 1.45; }
+.text mark { padding: 0 .16em .04em; background: linear-gradient(var(--diff), var(--diff)) 0 0 / 100% 100% no-repeat; color: #fff; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ref { font: 400 max(15px, .5em)/1 var(--sans); color: #c9c9c4; }
+.ref[data-short] { white-space: nowrap; }
+.cited { cursor: pointer; }
+.cited:focus-visible { color: var(--mark); }
+@media (hover: hover) { .cited:hover { color: var(--mark); } }
+
+/* The writing area: large words on a thick rule. */
+.edit { align-self: center; display: block; margin: clamp(32px, 6svh, 72px) 0; font: 600 17px/1.3 var(--sans); }
+.edit textarea { display: block; width: 100%; max-width: none; min-height: 3.8em; max-height: 44svh; margin: 14px 0 0; padding: 0 0 14px; border: 0; border-bottom: 3px solid #fff; border-radius: 0; background: none; color: #fff; white-space: pre-wrap; resize: none; field-sizing: content; }
+.edit textarea:focus-visible { outline: 0; border-color: var(--sea-pale); }
+
+.run { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 34px; }
+.run p, .foot p { margin: 0; font-size: 16px; line-height: 1.45; }
+.run p { flex: 0 0 100%; padding-right: max(0px, 100% - 62ch); }
+/* A long draft is taller than the screen, so its button and its progress stay at the foot. */
+.run[data-stay] { position: sticky; z-index: 1; bottom: 0; margin: 0 calc(-1 * var(--side)); padding: 16px var(--side) max(16px, env(safe-area-inset-bottom)); background: var(--ink); }
+.down { display: inline-flex; align-items: center; gap: 12px; min-height: var(--press); color: inherit; font: 600 16px/1.2 var(--sans); text-decoration: none; }
+.down::before { content: ''; flex: none; width: 15px; height: 12px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); transition: translate .3s var(--out); }
+.down:focus-visible::before { translate: 0 5px; }
+@media (hover: hover) { .down:hover::before { translate: 0 5px; } }
+
+/* ---------- the route ---------- */
+.results { --line: 14px; --star: 58px; --lane: 92px; --top: clamp(92px, 12svh, 140px); position: relative; isolation: isolate; padding: var(--top) var(--side) var(--below); }
+/* The line comes down from the result, runs through every stop and leaves over the edge of the section. */
+.results::before { content: ''; position: absolute; z-index: -1; left: calc(var(--side) + (var(--star) - var(--line)) / 2); top: var(--top); bottom: 0; width: var(--line); background: var(--sea); transform-origin: 50% 0; }
+.sum { margin: 0 0 clamp(40px, 7svh, 76px); font: 900 clamp(36px, min((100vw - 96px) / 11.2, 14.2svh), 230px)/.92 var(--wide); letter-spacing: -.055em; text-wrap: balance; }
+.sum[data-long] { max-width: 20ch; font-size: clamp(30px, min(5.4vw, 10.4svh), 104px); line-height: .98; }
+.missed { margin: 0 0 32px var(--lane); max-width: 60ch; font-size: 17px; line-height: 1.45; text-wrap: pretty; }
+
+/* The stations stand on the left. The open one is told beside them, and stays in view while the others pass. */
+.list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(var(--entries), auto) 1fr; column-gap: var(--gap); margin: 0; padding: 0; list-style: none; overflow-anchor: none; }
+.list li { display: contents; }
+.list li > button { grid-column: 1; position: relative; display: block; min-height: max(44px, var(--star)); margin: 0 0 clamp(20px, 3.4svh, 34px); padding: 0 0 0 var(--lane); border: 0; border-radius: 0; background: none; color: #fff; text-align: left; }
+/* A compass star at each stop, cut clear of the line. It turns when its station opens. */
+.list li > button::before { content: ''; position: absolute; left: 0; top: 0; width: var(--star); height: var(--star); background: var(--mark); clip-path: polygon(50% 0, 57% 33%, 74% 26%, 67% 43%, 100% 50%, 67% 57%, 74% 74%, 57% 67%, 50% 100%, 43% 67%, 26% 74%, 33% 57%, 0 50%, 33% 43%, 26% 26%, 43% 33%); transition: rotate .5s var(--out); }
+.name { display: block; min-height: var(--star); padding: 8px 0; }
+.list b { display: block; font: 850 clamp(26px, 2.6vw, 50px)/.98 var(--wide); letter-spacing: -.055em; text-wrap: balance; overflow-wrap: anywhere; }
+.list b span { display: inline-block; max-width: 100%; white-space: pre-wrap; }
+.list li[data-long] b { font-size: clamp(20px, 1.5vw, 28px); line-height: 1.1; letter-spacing: -.04em; }
+.list li:not([data-long]) .name { display: grid; align-content: center; }
+.list li[data-flag='read'] b { color: var(--mark); }
+/* A station that differs flies a red band. Open, the band runs to a point at what the paper says. */
+.list li[data-says] .name { margin-left: calc(var(--star) - var(--lane)); padding: 8px 20px 11px calc(var(--lane) - var(--star)); background: var(--diff); color: #fff; }
+.list li[data-says='retracted'] .name { background: var(--mark); color: var(--ink); }
+.list li[data-says='retracted'] b { color: inherit; }
+.list li > button::after { content: ''; position: absolute; left: calc(100% + 8px); top: calc(var(--star) / 2 - 13px); width: 18px; height: 26px; background: var(--mark); clip-path: polygon(0 0, 100% 50%, 0 100%); transform: translateX(-10px); opacity: 0; transition: transform .3s var(--out), opacity .15s; }
+.list li[data-says] > button::after { left: calc(100% - 1px); top: 0; width: 26px; height: 100%; background: var(--diff); transform-origin: 0 50%; }
+.list li[data-says='retracted'] > button::after { background: var(--mark); }
+.list li > button[aria-pressed='true']::after { transform: none; opacity: 1; }
+.list li > button:is([aria-pressed='true'], :focus-visible)::before { rotate: 45deg; }
+@media (hover: hover) { .list li > button:hover::before { rotate: 45deg; } }
+/* In a short list the open station tells its sentence. In a long one every name needs its own. */
+.of { overflow: hidden; margin-top: 5px; font-size: 16px; line-height: 1.3; color: #d2d2cb; white-space: nowrap; text-overflow: ellipsis; }
+.list li[data-says] .of { color: inherit; }
+.list:not([data-many]) .of { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.list[data-many] { --star: 48px; }
+.list[data-many] li > button { margin-bottom: 14px; }
+.list[data-many] li > button::before { left: 5px; }
+.list[data-many] b { font-size: 21px; }
+.list[data-many] li[data-long] b { font: 600 17px/1.3 var(--sans); letter-spacing: 0; }
+.list[data-many] .of { display: block; }
+.list[data-many] li[data-says] .name { margin-left: calc(58px - var(--lane)); padding-left: calc(var(--lane) - 58px); }
+
+.sheet { grid-column: 2; grid-row: 1 / -1; align-self: start; position: sticky; top: 92px; padding-top: 6px; }
+.sheet[hidden] { display: none; }
+.claim { margin: 0; max-width: 46ch; font-size: clamp(18px, 1.4vw, 23px); line-height: 1.42; text-wrap: pretty; }
+.proof { margin: clamp(20px, 3.2svh, 32px) 0 0; font-size: 17px; line-height: 1.4; }
+.proof em { display: inline-block; margin-right: 8px; padding: 3px 10px 5px; background: var(--diff); color: #fff; font: 750 clamp(20px, 1.6vw, 28px)/1.15 var(--wide); letter-spacing: -.04em; }
+.proof q { display: block; margin-top: 8px; font-family: var(--text); font-size: clamp(28px, 3vw, 56px); line-height: 1.12; letter-spacing: -.012em; color: var(--mark); text-wrap: pretty; }
+.proof q[data-size='m'] { max-width: 30em; font-size: clamp(24px, 2.3vw, 42px); line-height: 1.2; }
+.proof q[data-size='s'] { max-width: 34em; font-size: clamp(21px, 1.7vw, 32px); line-height: 1.3; }
+.meta { margin: clamp(22px, 3.6svh, 36px) 0 0; max-width: 62ch; font-size: 15px; line-height: 1.45; color: #d2d2cb; text-wrap: pretty; }
+.sheet :global(.quiet) { margin-top: 4px; }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; margin: clamp(16px, 3svh, 32px) 0 0 var(--lane); }
+
+/* The line is drawn as you ride down it. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-motion='still'])) .results::before { animation: ride linear both; animation-timeline: view(); animation-range: entry-crossing 24svh entry-crossing calc(100% + 24svh); }
+  }
+}
+@keyframes ride { from { transform: scaleY(0); } }
+
+/* ---------- the bookmark: a ribbon that hangs over the top edge of its sheet ---------- */
+.mark { position: relative; display: grid; grid-template: auto auto auto / auto 236px minmax(0, 1fr); column-gap: 34px; padding: 0 var(--side) 72px; overflow: clip; background: var(--mark); color: var(--ink); }
+.mark p { display: contents; }
+.mark h2 { grid-area: 1 / 3; margin: 0; font-family: var(--wide); letter-spacing: -.055em; padding: 64px 0 56px; font-size: clamp(38px, 5.9vw, 116px); line-height: .92; font-weight: 900; text-wrap: balance; }
+.drag, .to { align-self: end; font: 800 clamp(24px, 2.7vw, 50px)/1 var(--wide); letter-spacing: -.055em; padding-bottom: 74px; }
+.drag { grid-area: 2 / 1; }
+.to { grid-area: 2 / 3; }
+.then { grid-area: 3 / 3; max-width: 54ch; margin-top: -40px; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.45; text-wrap: pretty; }
+.mark a { grid-area: 1 / 2 / 3 / 3; position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: 380px; padding: 0 24px 70px; color: #fff; font: 800 34px/.96 var(--wide); letter-spacing: -.055em; text-decoration: none; cursor: grab; transition: translate .4s var(--out); }
+.mark a::before { content: ''; position: absolute; inset: -40px 0 0; z-index: -1; background: linear-gradient(90deg, transparent 8px, var(--mark) 8px 11px, transparent 11px calc(100% - 11px), var(--mark) calc(100% - 11px) calc(100% - 8px), transparent calc(100% - 8px)) var(--sea); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 48px), 0 100%); }
+.mark a:active { cursor: grabbing; }
+.section .mark a:focus-visible { outline-color: var(--ink); translate: 0 14px; }
+@media (hover: hover) { .mark a:hover { translate: 0 14px; } }
+:global(html[data-motion='still']) .mark a { transition: none; }
+@media (prefers-reduced-motion: reduce) { .mark a { transition: none; } }
+/* A phone has no bookmarks bar to drag to. */
+@media (hover: none) and (pointer: coarse) { .mark { display: none; } }
+
+@media (min-width: 1000px) {
+  .text[data-size='s']:not(textarea) { columns: 2; column-gap: var(--gap); }
+}
+@media (max-width: 999px) {
+  .mark { grid-template: auto auto auto auto / minmax(0, 1fr) 190px; column-gap: 24px; padding-bottom: 56px; }
+  .mark h2 { grid-area: 1 / 1; font-size: clamp(30px, 6.4vw, 60px); padding: 48px 0 24px; }
+  .mark a { grid-area: 1 / 2 / 3 / 3; min-height: 320px; padding: 0 20px 64px; font-size: 27px; }
+  .drag { grid-area: 2 / 1; justify-self: end; padding-bottom: 66px; }
+  .to { grid-area: 3 / 1 / 4 / 3; padding: 26px 0 0; }
+  .then { grid-area: 4 / 1 / 5 / 3; margin-top: 14px; }
+}
+@media (max-width: 899px) {
+  /* The open station is told under its own name, and a band runs to the edge of the page. */
+  .list, .list li { display: block; }
+  .list li > button { width: 100%; }
+  .list li > button::after { display: none; }
+  .list b { font-size: clamp(26px, 5vw, 42px); }
+  .list li[data-says] .name { margin-right: calc(-1 * var(--side)); padding-right: var(--side); }
+  .sheet { position: static; padding: 0 0 44px var(--lane); }
+  /* The open station tells its sentence right below. */
+  .list[data-many] li > button[aria-pressed='true'] .of { display: none; }
+  .sum { font-size: clamp(36px, 12.2vw, 96px); }
+  .sum[data-long] { font-size: clamp(30px, 8.2vw, 62px); }
+  .proof q { font-size: clamp(25px, 5.4vw, 46px); }
+  .proof q[data-size='m'] { font-size: clamp(23px, 4.4vw, 36px); }
+  .proof q[data-size='s'] { font-size: clamp(20px, 3.6vw, 28px); }
+}
+@media (max-width: 699px) {
+  .page { padding-top: 92px; }
+  .head h1 { font-size: clamp(36px, 12.4vw, 76px); }
+  .text { margin: 28px 0 26px; font-size: clamp(22px, 6.4vw, 40px); }
+  .text[data-size='m'] { font-size: clamp(20px, 5.4vw, 30px); }
+  .edit { margin: 34px 0; }
+  .run { gap: 2px 26px; }
+  .run p { margin-top: 2px; }
+  .run[data-stay] { row-gap: 8px; padding-block: 12px; }
+  .results { --star: 40px; --lane: 58px; --line: 10px; }
+  .list[data-many] { --star: 40px; }
+  .list[data-many] li > button::before { left: 0; }
+  .list[data-many] li[data-says] .name { margin-left: calc(var(--star) - var(--lane)); padding-left: calc(var(--lane) - var(--star)); }
+  .list b { font-size: clamp(22px, 6.6vw, 40px); }
+  .list[data-many] b { font-size: 20px; }
+  .name { padding: 4px 0; }
+  .list li[data-says] .name { padding-block: 5px 8px; }
+  .foot :global(.go) { flex: 0 1 auto; min-height: 58px; white-space: normal; }
+  .mark { grid-template-columns: minmax(0, 1fr) 128px; }
+  .mark a { min-height: 260px; padding: 0 16px 54px; font-size: 19px; }
+  .mark a::before { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 34px), 0 100%); }
+}
+@media (max-width: 359px) { .proof em { display: block; width: fit-content; margin: 0 0 8px; } }
+@media (max-height: 560px) { .run[data-stay] { position: static; } }
+
+/* The marks are drawn onto the draft, and the open entry comes down like a blind. */
+@media (prefers-reduced-motion: no-preference) {
+  .text mark { animation: draw .56s cubic-bezier(.7, 0, .2, 1) .2s both; }
+  .sheet:not([hidden]) { animation: unfold .38s var(--out); }
+}
+@keyframes draw { from { background-size: 0% 100%; } }
+@keyframes unfold { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+:global(html[data-motion='still']) :is(.text mark, .sheet) { animation: none; }
+:global(html[data-motion='still']) :is(.down, .list li > button)::before, :global(html[data-motion='still']) .list li > button::after { transition: none; }
+
+/* Without JavaScript no name can be pressed, so every entry is open. */
+@media (scripting: none) {
+  .list, .list li { display: block; }
+  .list li > button { width: 100%; }
+  .list li > button::after { display: none; }
+  .sheet, .sheet[hidden] { display: block; position: static; padding: 0 0 44px var(--lane); }
+}

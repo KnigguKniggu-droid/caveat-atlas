@@ -2,6 +2,8 @@
 import { launch, sleep } from './chrome.mjs';
 import { focusReport, focusStep, layout, middle, screen } from './inspect.mjs';
 
+/** Every page with words of its own. The checker is tested first, and more. */
+const PAGES = ['/', '/compare', '/draft', '/graphs', '/examples', '/how', '/accuracy', '/accuracy/tests', '/limits', '/credits'];
 const SIZES = [[1440, 900], [1080, 1740], [390, 844], [320, 568]];
 const LONG = 'Writing by hand with a digital pen for twenty minutes every school day improves the long-term memory and reading comprehension scores of primary school children aged seven to nine years in Norwegian classrooms by about thirty-five percent compared with typing the same words on a tablet keyboard at 21 C.';
 const PASTED = `Forty adult mice received 5 mg of the unpublished compound each day for six weeks. ${'The control group received water under the same conditions. '.repeat(6)}\n\nMemory was measured with a water maze. Treated mice found the platform in 12 seconds.`;
@@ -12,16 +14,16 @@ const NO_ENGINE = 'window.Worker = class extends EventTarget {  postMessage() {}
 
 export async function browserChecks({ base, check, shots, liveMs }) {
   const chrome = await launch();
-  const home = new URL(base).origin;
+  const home = new URL(base).origin, page = path => new URL(path, base).href;
   try {
-    await Promise.all([sizes(), flow(1440, 900).then(() => flow(390, 844))]);
+    await Promise.all([sizes().then(pages), flow(1440, 900).then(() => flow(390, 844))]);
   } finally { await chrome.close(); }
 
   async function sizes() {
     for (const [width, height] of SIZES) {
       const at = `${width}x${height}`;
       await guard('layout', at, async () => {
-        const tab = await chrome.open(base, { width, height, mobile: width < 500, before: NO_ENGINE });
+        const tab = await chrome.open(page('/check'), { width, height, mobile: width < 500, before: NO_ENGINE });
         await tab.ev(() => document.fonts.ready.then(() => 1));
         await sleep(500);
         quiet(tab, at);
@@ -32,6 +34,21 @@ export async function browserChecks({ base, check, shots, liveMs }) {
         await sleep(150);
         boxes(await tab.ev(layout), at, 'longest claim', ['sideways', 'overlap', 'covered', 'cut']);
         await shots?.(tab, `long-${at}`);
+        await tab.close();
+      });
+    }
+  }
+
+  async function pages() {
+    for (const path of PAGES) for (const [width, height] of [SIZES[0], SIZES[2]]) {
+      const at = `${path} ${width}x${height}`;
+      await guard('layout', at, async () => {
+        const tab = await chrome.open(page(path), { width, height, mobile: width < 500, before: NO_ENGINE });
+        await tab.ev(() => document.fonts.ready.then(() => 1));
+        await sleep(500);
+        quiet(tab, at);
+        boxes(await tab.ev(layout), at, 'as it opens');
+        await shots?.(tab, `page-${path.slice(1).replace('/', '-') || 'home'}-${width}`);
         await tab.close();
       });
     }
@@ -114,7 +131,7 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       s.halves.length && `same or different without both quotes: ${s.halves.join(', ')}`,
     ];
 
-    await guard('flow', `Page opens, ${at}`, async () => { tab = await chrome.open(base, { width, height, mobile: phone }); });
+    await guard('flow', `Page opens, ${at}`, async () => { tab = await chrome.open(page('/check'), { width, height, mobile: phone }); });
     if (!tab) return;
     const start = await look();
     check('flow', `Page is ours and not a login wall, ${at}`, /caveat atlas/i.test(await tab.ev(() => document.title)), [await tab.ev(() => document.title)]);
@@ -255,8 +272,11 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       return [!s.retracted && `the page never says the paper was retracted (${s.phase}: ${s.state.slice(0, 90)})`];
     });
 
-    if (!phone && await tab.ev(() => Boolean(document.querySelector('#compare .go')))) await step('One claim is compared with several papers', async () => {
+    // The visitor changes the page with the links of the app, so the loaded models and the open claim come along.
+    const visit = async (path, wait) => { await tab.ev(p => document.querySelector(`nav a[href="${p}"], footer a[href="${p}"]`).click(), path); if (!await tab.until(s => Boolean(document.querySelector(s)), 8000, wait)) throw new Error(`The page ${path} did not open.`); await sleep(700); };
+    if (!phone) await step('One claim is compared with several papers', async () => {
       await pick(0);
+      await visit('/compare', '#compare .go');
       await press('#compare .go');
       const over = () => tab.until(() => document.querySelector('#compare .go')?.textContent !== 'Stop', liveMs);
       await tab.until(() => document.querySelector('#compare .go')?.textContent === 'Stop', 2000);
@@ -267,8 +287,8 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       const link = await tab.ev(middle, '#compare tbody a');
       if (link) {
         // The models are warm, so this check can end before anyone sees it run. The address and the Paper box must change to the pressed paper.
-        const opened = () => { const at = new URLSearchParams(location.hash.slice(1)).get('paper'); return at && document.querySelector('#paper').value === at ? at : ''; };
-        const wanted = await tab.ev(() => new URLSearchParams(document.querySelector('#compare tbody a').getAttribute('href').slice(1)).get('paper')), before = await tab.ev(opened);
+        const opened = () => { const at = new URLSearchParams(location.hash.slice(1)).get('paper'); return at && document.querySelector('#paper')?.value === at ? at : ''; };
+        const wanted = await tab.ev(() => new URLSearchParams(document.querySelector('#compare tbody a').hash.slice(1)).get('paper')), before = await tab.ev(opened);
         await tab.press(link.x, link.y);
         if (!wanted || before === wanted) bad.push(`the test cannot tell if the paper opened: it was open before (${before})`);
         else if (!await tab.until(opened, 3000) || await tab.ev(opened) !== wanted) bad.push('pressing a paper in the table does not open it in the checker');
@@ -277,13 +297,15 @@ export async function browserChecks({ base, check, shots, liveMs }) {
       return bad;
     });
 
-    if (await tab.ev(() => Boolean(document.querySelector('#figures')))) await step('The stored graph is read, and a paper shows its own figures', async () => {
+    if (!await tab.ev(() => Boolean(document.querySelector('#paper')))) await visit('/check', '#paper');
+    await step('The stored graph is read, and a paper shows its own figures', async () => {
+      await pick(0);
+      const title = await tab.ev(() => document.querySelector('.paper h2').textContent.trim());
+      await visit('/graphs', '#figures');
       const values = await tab.until(() => { const all = [...document.querySelectorAll('#figures ol b')].map(b => Number(b.textContent)); return all.length ? all : null; }, 8000);
       const bad = [!values && 'no value was read from the stored graph', values && values.some(v => !(v >= 25 && v <= 45)) && `values outside its axis of 30 to 38: ${values}`];
       if (phone) return bad;
-      await pick(0);
-      // The section must have changed to this paper before the press.
-      if (!await tab.until(id => document.querySelector('#paper').value === id && document.querySelector('#figures [role=status]').textContent.includes(document.querySelector('.paper h2').textContent.trim()), 5000, start.input)) bad.push('the section does not name the paper that is open');
+      if (!await tab.until(name => document.querySelector('#figures [role=status]').textContent.includes(name), 5000, title)) bad.push('the page does not name the paper that is open');
       await press('#figures .go');
       const shown = () => tab.ev(() => { const i = document.querySelector('#figures img'); return { drawn: Boolean(i?.complete && i.naturalWidth), from: i?.getAttribute('src') ?? '', said: document.querySelector('#figures [role=status]').textContent, tabs: document.querySelectorAll('#figures [aria-pressed]').length }; });
       if (!await tab.until(() => { const i = document.querySelector('#figures img'); return i?.getAttribute('src').startsWith('/api/figure-image') && i.complete; }, 25_000)) return [...bad, `the figures of the paper did not open: ${(await shown()).said} ${[...tab.requests.values()].filter(r => /api\/figures/.test(r.url)).at(-1)?.url}`];
@@ -294,7 +316,7 @@ export async function browserChecks({ base, check, shots, liveMs }) {
 
     if (!phone) await step('A shared link opens the same check', async () => {
       const from = tab.requests.size;
-      await tab.send('Page.navigate', { url: `${home}/#${new URLSearchParams({ claim: '  Handwriting helps children remember.', paper: start.input })}` });
+      await tab.send('Page.navigate', { url: `${home}/check#${new URLSearchParams({ claim: '  Handwriting helps children remember.', paper: start.input })}` });
       await tab.ev(() => { window.before = true; });
       await tab.send('Page.reload');
       await sleep(400);

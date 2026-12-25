@@ -1,0 +1,84 @@
+/* Everything on the page that can be pressed. Four kinds, each with one shape, and no rounded boxes:
+   a signpost goes somewhere or starts something, a stop plate ends it, a drawn sign does a small job, and a map scale chooses one of several. */
+@property --tip { syntax: '<length>'; inherits: true; initial-value: 17px; }
+:root { --press: 54px; --fill-rest: var(--sea); --fill-ink: #fff; --fill-over: var(--ink); --fill-over-ink: #fff; }
+
+/* ---------- signpost: the fill runs to the point, and the point reaches forward ---------- */
+.go, .hero-go {
+  position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; justify-content: flex-start;
+  min-height: var(--press); height: auto; margin: 0; padding: 0 44px 0 22px; border: 0; border-radius: 0; background: none; color: var(--fill-ink);
+  font: 650 16px/1.1 var(--wide); letter-spacing: -.02em; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: --tip .34s var(--out), color .18s .06s;
+}
+:is(.go, .hero-go)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(var(--fill-over), var(--fill-over)) 0 0 / 0% 100% no-repeat var(--fill-rest);
+  clip-path: polygon(0 0, calc(100% - 27px) 0, calc(100% - 17px + var(--tip) - 17px) 50%, calc(100% - 27px) 100%, 0 100%);
+  transition: background-size .34s var(--out), translate .1s;
+}
+:is(.go, .hero-go):focus-visible:not(:disabled) { --tip: 34px; color: var(--fill-over-ink); }
+:is(.go, .hero-go):focus-visible:not(:disabled)::before { background-size: 100% 100%; }
+@media (hover: hover) {
+  :is(.go, .hero-go):hover:not(:disabled) { --tip: 34px; color: var(--fill-over-ink); }
+  :is(.go, .hero-go):hover:not(:disabled)::before { background-size: 100% 100%; }
+}
+:is(.go, .hero-go):active:not(:disabled)::before { translate: 4px 0; }
+.go:disabled { cursor: default; color: #fff; --fill-rest: #6d6d66; }
+
+/* On black and on blue the post is yellow. */
+:is(.ledger, .on-ink, .on-sea, [data-ground='ink'], [data-ground='blue'], [data-ground='red']) { --fill-rest: var(--mark); --fill-ink: var(--ink); --fill-over: #fff; --fill-over-ink: var(--ink); }
+
+/* ---------- stop plate: the same button while something runs ---------- */
+.go[data-kind='stop'] { --fill-rest: var(--ink); --fill-ink: #fff; padding: 0 26px; }
+.go[data-kind='stop']::before { clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 13px, 100% calc(100% - 13px), calc(100% - 13px) 100%, 13px 100%, 0 calc(100% - 13px), 0 13px); }
+:is(.on-ink, [data-ground='ink']) .go[data-kind='stop'] { --fill-rest: #fff; --fill-ink: var(--ink); --fill-over: var(--mark); }
+
+/* ---------- drawn sign: a small job, with a sign that does the job once ---------- */
+.copy, .quiet {
+  display: inline-flex; align-items: center; gap: 11px; min-height: 44px; margin: 0; padding: 0 4px 0 0; border: 0; border-radius: 0; background: none; color: inherit;
+  font: 600 16px/1.2 var(--sans); letter-spacing: -.005em; text-align: left; text-decoration: none; cursor: pointer;
+}
+.quiet { min-height: var(--press); }
+/* Two sheets: the front one is lifted off the back one. */
+.copy { --lift: 3px; }
+.copy::before { content: ''; flex: none; width: 13px; height: 16px; margin: 0 5px 5px 0; background: currentColor; box-shadow: 0 0 0 2px var(--under, var(--ink)), 6px 5px 0 0 currentColor; transition: translate .3s var(--out), box-shadow .3s var(--out); }
+/* A compass star: a quarter turn. */
+.quiet::before { content: ''; flex: none; width: 19px; height: 19px; background: currentColor; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); transition: rotate .5s var(--out); }
+.quiet:focus-visible::before { rotate: 90deg; }
+.copy:focus-visible::before { translate: -2px -3px; box-shadow: 0 0 0 2px var(--under, var(--ink)), 10px 11px 0 0 currentColor; }
+@media (hover: hover) {
+  .quiet:hover:not(:disabled)::before { rotate: 90deg; }
+  .copy:hover:not(:disabled)::before { translate: -2px -3px; box-shadow: 0 0 0 2px var(--under, var(--ink)), 10px 11px 0 0 currentColor; }
+}
+.copy:active::before { translate: 0 1px; }
+:is(.copy, .quiet):disabled { opacity: .55; cursor: default; }
+
+/* ---------- map scale: one of several. The bar under the names is filled where you are ---------- */
+.scale { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 0; }
+.scale button {
+  position: relative; min-height: 48px; margin: 0; padding: 0 26px 14px 0; border: 0; border-radius: 0; background: none; color: inherit;
+  font: 600 16px/1.2 var(--sans); text-align: left; text-decoration: none; cursor: pointer;
+}
+.scale button::after { content: ''; position: absolute; inset: auto 0 0; height: 10px; box-shadow: inset 0 0 0 2px currentColor; background: linear-gradient(var(--bar, currentColor), var(--bar, currentColor)) 0 0 / 0% 100% no-repeat; transition: background-size .4s var(--out); }
+.scale button + button { margin-left: -2px; }
+.scale button + button { padding-left: 0; }
+.scale button[aria-pressed='true'] { font-weight: 750; }
+.scale button[aria-pressed='true']::after { background-size: 100% 100%; }
+.scale button:focus-visible:not([aria-pressed='true'])::after { background-size: 28% 100%; }
+@media (hover: hover) { .scale button:hover:not(:disabled, [aria-pressed='true'])::after { background-size: 28% 100%; } }
+.scale button:disabled { opacity: .55; cursor: default; }
+
+/* ---------- the edge of a map: a frame of black and white degrees ---------- */
+.neatline { --deg: 28px; --edge: 9px; position: relative; border: 2px solid var(--ink); padding: var(--edge);
+  background:
+    repeating-linear-gradient(90deg, var(--ink) 0 var(--deg), #fff 0 calc(2 * var(--deg))) 0 0 / 100% var(--edge) no-repeat,
+    repeating-linear-gradient(90deg, #fff 0 var(--deg), var(--ink) 0 calc(2 * var(--deg))) 0 100% / 100% var(--edge) no-repeat,
+    repeating-linear-gradient(0deg, var(--ink) 0 var(--deg), #fff 0 calc(2 * var(--deg))) 0 0 / var(--edge) 100% no-repeat,
+    repeating-linear-gradient(0deg, #fff 0 var(--deg), var(--ink) 0 calc(2 * var(--deg))) 100% 0 / var(--edge) 100% no-repeat, #fff; }
+.neatline > :first-child { border: 2px solid var(--ink); }
+
+html[data-motion='still'] :is(.go, .copy, .quiet, .hero-go, .scale button), html[data-motion='still'] :is(.go, .copy, .quiet, .hero-go, .scale button)::before, html[data-motion='still'] .scale button::after { transition: none; }
+@media (forced-colors: active) { :is(.go, .hero-go) { border: 2px solid ButtonText; } }
+@media (max-width: 480px) { .go { padding-right: 40px; } }
+/* This face sets equal-width figures like a typewriter, and widens the spaces with them. Its normal figures are even enough. */
+.atlas, .atlas * { font-variant-numeric: normal !important; }
