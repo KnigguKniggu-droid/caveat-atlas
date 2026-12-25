@@ -122,7 +122,7 @@ We tested it blind three times, on 129 new claims about 43 open-access papers. E
 | Second test, 42 claims | 8 of 9 | 60 of 70 | 8 of 39 |
 | Third test, 45 claims | 10 of 12 | 67 of 76 | 10 of 45 |
 
-Before the third test we made one rule stricter (see the Wikipedia part below) and wrote down when the new version would replace the old one. The old version ran on the third set too: it was right 10 of 17 times for Different and also found 10 of 45.
+Before the third test we made one rule stricter (see the Wikipedia part below) and wrote down when the new version would replace the old one. The old version ran on the third set too: it was right 10 of 17 times for Different and also found 10 of 45. After the third test we made one fix: a language pair such as English-to-German is no longer read as a place. The answers on all three sets stayed the same.
 
 An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.
 
@@ -130,7 +130,7 @@ Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 o
 
 **New rules that we left out.** Between the first two blind tests we wrote many new rules. On our own practice claims they found 75 of 108 real differences, against 36 for the old ones. In the second blind test they found 7 of 39. Before we ran the old rules on the same claims, we wrote down that the new ones had to find at least as many. The old rules found 8, so they stay in the app. The new rules had learned our practice claims.
 
-**The right paper.** We asked for 192 random papers by DOI, and the app opened the right one every time. In a separate check it flagged 99 of 99 retracted papers and none of 171 normal ones. All 1,039 figure and table captions that we could compare matched the text at PubMed Central. We then fixed how sections are named: on 76 of those papers, 4,269 of 4,271 sentences from introductions, discussions and end notes are now kept apart from the study's own methods and results (before: 4,088).
+**The right paper.** We asked for 192 random papers by DOI, and the app opened the right one every time. In a separate check it flagged 99 of 99 retracted papers and none of 171 normal ones. A later review of 72 more papers found 7 missing flags. We fixed the bug, and the live site then flagged those 7. All 1,039 figure and table captions that we could compare matched the text at PubMed Central. We then fixed how sections are named: on 76 of those papers, 4,269 of 4,271 sentences from introductions, discussions and end notes are now kept apart from the study's own methods and results (before: 4,088).
 
 We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.
 
