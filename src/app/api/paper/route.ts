@@ -111,9 +111,12 @@ function reason(error: unknown): string {
 
 // ---------- text ----------
 
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+/** \uE000 stands where a raised citation number was, so the commas between two of them go too. */
+const squash = (text: string) => text.replace(/\uE000(?:[\s,;\u2010\u2013-]*\uE000)*/g, '').replace(/\s+/g, ' ').trim();
+/** 10<sup>5</sup> becomes 10\u2075, never 105. A power without raised signs, such as 5.5, gets a ^. */
+const raise = (text: string) => { const t = text.trim(); return t && [...t].every((char) => SUPERSCRIPT[char]) ? [...t].map((char) => SUPERSCRIPT[char]).join('') : /^[+\u2212\u2013-]?\d+\.\d+$/.test(t) ? '^' + t : text; };
 /** Removes tags such as <i> and <h4>. In "those sleeping < 5 h (OR = 4.50) or > 7 h" the signs belong to the sentence. */
-const untag = (html: string) => html.replace(/<\/?[a-z][\w:-]*(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*\/?>/gi, '');
+const untag = (html: string) => html.replace(/<sup>([^<]*)<\/sup>/gi, (_, text: string) => raise(text)).replace(/<\/?[a-z][\w:-]*(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*\/?>/gi, '');
 
 const ABBREVIATION = new RegExp('(?:^|[\\s(\\[])(?:' + [
   'e\\.g', 'i\\.e', 'vs', 'v', 'cf', 'ca', 'approx', 'al', 'etc', 'resp', 'viz', 'figs?', 'eqs?', 'eqn', 'refs?', 'secs?',
@@ -246,13 +249,16 @@ function plain(node: Node | string, keepSkipped = false): string {
   if (typeof node === 'string') return node;
   if (SKIP.has(node.name) && !keepSkipped) return '';
   if (node.name === 'sup') {
-    if (find(node, 'xref')?.attrs['ref-type'] === 'bibr') return '';
-    const text = node.children.map((child) => plain(child)).join('');
-    const trimmed = text.trim();
-    return trimmed && [...trimmed].every((char) => SUPERSCRIPT[char]) ? [...trimmed].map((char) => SUPERSCRIPT[char]).join('') : text;
+    if (find(node, 'xref')?.attrs['ref-type'] === 'bibr') return '\uE000';
+    return raise(node.children.map((child) => plain(child)).join(''));
   }
-  if (node.name === 'xref' && node.attrs['ref-type'] === 'bibr' && kids(node).some((child) => child.name === 'sup')) return '';
+  if (node.name === 'xref' && node.attrs['ref-type'] === 'bibr' && kids(node).some((child) => child.name === 'sup')) return '\uE000';
+  if (/^(?:mml:)?(?:msup|mfrac)$/.test(node.name)) { // 10\u2075 and 1/2, not 105 and 12
+    const [a = '', b = ''] = kids(node).map((child) => plain(child).trim()), wrap = (x: string) => (/^[\p{L}\d.]*$/u.test(x) ? x : '(' + x + ')');
+    return node.name.endsWith('msup') ? a + raise(b) : wrap(a) + '/' + wrap(b);
+  }
   const text = node.children.map((child) => plain(child)).join('');
+  if (node.name === 'inline-formula' && !text.trim()) return ' [formula] '; // only a picture or TeX: say that something stood here
   return BLOCKS.has(node.name) ? ' ' + text + ' ' : text;
 }
 
@@ -349,7 +355,7 @@ async function fromOpenData(pmcid: string, doi: string | null, meta: Meta, signa
   meta.title = paper.title ?? meta.title;
   meta.license = typeof chosen.info.license_code === 'string' ? chosen.info.license_code : meta.license;
   meta.isManuscript = chosen.info.is_manuscript === true;
-  meta.isRetracted = chosen.info.is_retracted === true;
+  meta.isRetracted = meta.isRetracted === true || chosen.info.is_retracted === true; // Europe PMC often knows it first
   if (chosen.info.pmid) meta.pmid ??= String(chosen.info.pmid);
   return { blocks: paper.blocks, full: paper.hasBody, name: 'PubMed Central open data', url: BUCKET + chosen.key + '/' + chosen.key + '.xml' };
 }

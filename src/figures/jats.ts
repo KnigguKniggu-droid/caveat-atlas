@@ -53,7 +53,7 @@ function plain(node: Node | string | undefined): string {
   if (node.name === 'sup') {
     if (cites(node)) return '';
     const raised = [...text.trim()];
-    return raised.length && raised.every(c => SUPER[c]) ? raised.map(c => SUPER[c]).join('') : text;
+    return raised.length && raised.every(c => SUPER[c]) ? raised.map(c => SUPER[c]).join('') : /^[+−–-]?\d+\.\d+$/.test(text.trim()) ? `^${text.trim()}` : text;
   }
   if (node.name === 'xref' && cites(node) && kids(node, 'sup').length) return '';
   return SPACED.has(node.name) ? ` ${text} ` : text;

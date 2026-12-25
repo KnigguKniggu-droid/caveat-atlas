@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { comparePapers, type Line } from './papers';
+import { copyTable, evidence } from './evidence';
 import first from './first-comparison.json';
 import { KEYS, LABELS, STATUS, type ConditionKey, type Row } from './types';
 
@@ -31,12 +32,17 @@ export function Compare({ claim }: { claim: string }) {
   const words = (k: ConditionKey) => table.lines.flatMap(l => l.rows ?? []).find(r => r.key === k && r.claim)?.claim?.text;
   const full = table.lines.filter(l => l.rows && named.length && named.every(k => l.rows!.find(r => r.key === k)?.status === 'same'));
   const done = table.lines.length > 0 && table.lines.every(l => l.state === 'done' || l.state === 'failed');
+  const copy = async () => {
+    const date = table.saved ?? new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    try { await copyTable(evidence(table.claim, table.lines, named, date)); setMessage('Copied. Paste it into a spreadsheet or a document.'); } catch { setMessage('Your browser did not allow the copy.'); }
+  };
   return (
     <section className="compare" id="compare" aria-labelledby="compare-title">
       <h2 id="compare-title">Did anyone test the whole claim?</h2>
       <p className="lead">One claim against five open papers. A row with no red and no gaps is a study worth reading first. This is a quick search, not a systematic review.</p>
       <div className="run">
         {busy ? <button key="stop" type="button" className="go" onClick={() => abort.current?.abort()}>Stop</button> : <button key="run" type="button" className="go" onClick={() => void run()} disabled={claim.trim().length < 12}>Find papers for this claim</button>}
+        {!busy && done && table.lines.some(l => l.rows) && <button type="button" className="quiet" onClick={() => void copy()}>Copy as a table</button>}
         <p role="status">{message || (table.saved && `Saved output from our engine, run on ${table.saved}.`)} {!busy && 'The search sends your claim to Europe PMC and OpenAlex. The papers are read on your device.'}</p>
       </div>
       {table.lines.length > 0 && (

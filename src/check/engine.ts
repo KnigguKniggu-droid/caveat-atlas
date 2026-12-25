@@ -76,12 +76,10 @@ export class Engine {
   }
 
   /** Stops the current run. The next run starts a fresh worker and reads the models from the browser cache. */
-  stop() {
-    this.ready = false; this.card = false;
-    this.worker?.terminate();
-    this.worker = null;
-    for (const job of this.pending.values()) job.reject(new DOMException('Stopped', 'AbortError'));
-    this.pending.clear();
+  /** With `sections`, only the check of that paper stops. The comparison and the draft go on in the fresh worker. */
+  stop(sections?: Paper['sections']) {
+    for (const [id, job] of this.pending) if (!sections || job.message.type === 'warm' || (job.message as { sections?: unknown }).sections === sections) { this.pending.delete(id); job.reject(new DOMException('Stopped', 'AbortError')); }
+    this.restart();
   }
 }
 

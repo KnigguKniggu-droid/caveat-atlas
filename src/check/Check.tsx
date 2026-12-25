@@ -101,7 +101,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
       if (!c || !p) return;
       setSource(p.slice(0, 200)); scrollTo({ top: 0 });
       // A phone waits for a press before it downloads the models.
-      if (matchMedia('(pointer: coarse)').matches) { setClaim(c.slice(0, 300)); setPaper(null); setResult(null); setPhase('idle'); } else void start(c.slice(0, 300), p.slice(0, 200));
+      if (matchMedia('(pointer: coarse)').matches) { run.current++; abort.current?.abort(); setClaim(c.slice(0, 300)); setPaper(null); setResult(null); setPhase('idle'); } else void start(c.slice(0, 300), p.slice(0, 200));
     };
     read();
     addEventListener('hashchange', read);
@@ -111,7 +111,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
   const stop = () => {
     const checking = phase === 'check' || phase === 'models';
     run.current++; abort.current?.abort(); setPhase('idle'); setProgress(null); setMessage('');
-    if (checking) { engine.stop(); if (models === 'ready') warm(); else setModels('waiting'); }
+    if (checking) { engine.stop(paper?.sections); if (models === 'ready') warm(); else setModels('waiting'); }
     requestAnimationFrame(() => go.current?.focus());
   };
   const open = async (slug: string) => {

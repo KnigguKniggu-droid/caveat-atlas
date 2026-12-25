@@ -21,6 +21,8 @@ export async function comparePapers(claim: string, onUpdate: (lines: Line[]) => 
     id: (c.doi ?? c.pmcid)!, title: c.title, url: c.url, retracted: c.retracted, state: 'waiting', ...(c.year && { year: c.year }), ...(c.journal && { journal: c.journal }),
   }));
   if (!lines.length) throw new Error('No papers matched the words in this claim. Try simpler words.');
+  // Stop answers at once, as in the draft check.
+  const stopped = new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true })); stopped.catch(() => {});
   const set = (i: number, change: Partial<Line>) => { lines = lines.map((l, j) => (j === i ? { ...l, ...change } : l)); onUpdate(lines); };
   onUpdate(lines);
   // Papers download side by side; the models read them one at a time.
@@ -28,7 +30,7 @@ export async function comparePapers(claim: string, onUpdate: (lines: Line[]) => 
     try {
       const paper = await loadPaper(line.id, signal ? AbortSignal.any([signal, AbortSignal.timeout(25_000)]) : AbortSignal.timeout(25_000));
       set(i, { state: 'reading' });
-      const { rows } = verify(await engine.check(claim, paper), claim, paper);
+      const { rows } = verify(await Promise.race([engine.check(claim, paper), stopped]), claim, paper);
       signal?.throwIfAborted();
       set(i, { state: 'done', rows, coverage: paper.coverage, retracted: line.retracted || paper.retracted === true });
     } catch (error) {
