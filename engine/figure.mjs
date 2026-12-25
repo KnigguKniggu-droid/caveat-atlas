@@ -1,5 +1,6 @@
 // Names the kind of picture in a figure (bar chart, gel, photo ...). A small trained model; it says "unsure" when its score is low.
 import { ort } from './runtime.mjs';
+import { decide } from './figure-words.mjs';
 
 const SIZE = 224, WHITE = 255;
 
@@ -84,10 +85,6 @@ export const KINDS = {
   other: ['Something else, or several kinds at once', ''],
 };
 const LABELS = Object.keys(KINDS);
-// Below this score the model was wrong too often on validation papers.
-export const SURE = 0.8;
-// "Scatter plot" was right 26 of 33 times on unseen papers, under our bar of 80%, so readers do not see that name.
-const UNNAMED = ['other', 'scatter'];
 
 export class FigureModel {
   /** @param {Uint8Array} weights the bytes of figure-kind.onnx */
@@ -97,8 +94,8 @@ export class FigureModel {
     return model;
   }
 
-  /** Names each panel. `kind` is null when the model is not sure. */
-  async classify(image, boxes = panels(image)) {
+  /** Names each panel. `words` is the label and caption of the whole figure. `kind` is null when picture and words together are not sure. */
+  async classify(image, boxes = panels(image), words = '', count = boxes.length) {
     const out = [];
     for (const box of boxes) {
       // The model sees the picture and its mirror image. The mean of the two is right more often than one view.
@@ -107,9 +104,9 @@ export class FigureModel {
       const { logits } = await this.session.run({ image: new ort.Tensor('float32', two, [2, 3, SIZE, SIZE]) });
       const n = LABELS.length, mean = LABELS.map((_, i) => (logits.data[i] + logits.data[n + i]) / 2);
       logits.dispose();
-      const top = Math.max(...mean), e = mean.map(v => Math.exp(v - top)), sum = e.reduce((a, b) => a + b), score = 1 / sum;
-      const guess = LABELS[mean.indexOf(top)], kind = score >= SURE && !UNNAMED.includes(guess) ? guess : null;
-      out.push({ box, kind, name: kind ? KINDS[kind][0] : 'Not sure', check: kind ? KINDS[kind][1] : '', guess, score, scores: Object.fromEntries(LABELS.map((l, i) => [l, e[i] / sum])) });
+      const top = Math.max(...mean), e = mean.map(v => Math.exp(v - top)), sum = e.reduce((a, b) => a + b);
+      const scores = Object.fromEntries(LABELS.map((l, i) => [l, e[i] / sum])), { guess, score, kind } = decide(scores, words, count);
+      out.push({ box, kind, name: kind ? KINDS[kind][0] : 'Not sure', check: kind ? KINDS[kind][1] : '', guess, score, scores });
     }
     return out;
   }

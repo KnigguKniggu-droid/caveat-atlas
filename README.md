@@ -38,7 +38,7 @@ The app never says that a claim is true or false. You can also:
 - search for papers about the claim and compare up to five of them.
 - check a whole draft: paste a paragraph with its DOIs, a reference list or BibTeX, and each cited sentence is checked against its own paper.
 - drag a bookmark to your browser. It opens the app with the sentence you selected on any web page.
-- open the figures of an open-access paper and compare how tall two bars look with the numbers on the axis. A small image model that we trained names the kind of figure and says what to check in it.
+- open the figures of an open-access paper and compare how tall two bars look with the numbers on the axis. A small image model that we trained names the kind of figure, with help from the caption, and says what to check in it.
 
 ## Run it
 
@@ -98,7 +98,7 @@ The first `npm run dev` downloads two AI models (110 MB) from Hugging Face and c
 | `src/app/api/` | The server routes that fetch papers and figures, and search |
 | `tests/` | Unit tests |
 
-**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number, or the title of a reference that has no DOI. One pasted line in the Paper box counts as a title. The server asks Crossref for the DOI of a title, and asks Europe PMC and OpenAlex if Crossref has no exact match. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
+**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number, or the title of a BibTeX entry that has no DOI. One pasted line in the Paper box counts as a title. The server asks Crossref for the DOI of a title, and asks Europe PMC and OpenAlex if Crossref has no exact match. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
 
 ## How often is it right?
 
@@ -153,6 +153,8 @@ In the app the model must also find the right passage in the whole article. Ther
 
 **The figure model.** We trained a small image model (MobileNetV4, 5 MB) to name ten kinds of figure. On 656 panels from 263 papers that it never saw, it named 384 and was right 365 times. It said "not sure" for the rest. We hid scatter plots after this test, because that name was right only 26 of 33 times, so 365 of 384 is slightly optimistic. An AI assistant labelled the panels.
 
+The app also reads the caption. A small table of numbers adds the caption words to the image score. We fitted it on the captions of 520 training papers. When a picture has several panels, the caption can confirm or silence a name, but not replace it. On 270 new panels from 213 other papers, the picture alone named 132 and was right 125 times. Picture and caption together named 142 and were right 135 times. That is a small gain. This is our third version: tests on other panels made us raise the score limit twice. We then used the same 270 panels a second time, for a newer image model with the caption. It was right 139 of 144 times there, but on the 268 tuning panels it was less exact than this version (154 of 162 against 153 of 158), so we left it out. An AI assistant labelled all these panels.
+
 ## Limits
 
 - **Different** does not mean that the claim is false or the paper is wrong. Another study may support the claim.
@@ -186,7 +188,7 @@ For SLAY HACKS we wrote a new app: the live check, the condition engine, the pap
 
 The direction model learned from Evidence Inference 2.0: MIT License, Copyright (c) 2019 Eric Lehman, Jay DeYoung, Regina Barzilay, Byron C. Wallace. We ship numbers only, no article text.
 
-The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We used figure panels from 872 open-access papers with a CC BY or CC0 licence: 526 for training, 83 for tuning and 263 for the test. `public/trained/figure-kind-papers.json` lists every paper.
+The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We used figure panels from 872 open-access papers with a CC BY or CC0 licence: 526 for training, 83 for tuning and 263 for the test. `public/trained/figure-kind-papers.json` lists every paper. The caption table comes from the same training papers. We ship its numbers only, no caption text.
 
 **Data.** Paper text comes from PubMed Central open data, NCBI BioC, [Crossref](https://www.crossref.org), [Europe PMC](https://europepmc.org) and [OpenAlex](https://openalex.org). Each paper keeps its own licence. [SciFact](https://github.com/allenai/scifact) by the Allen Institute for AI (CC BY-NC 2.0) was used for testing only and is not in this repository.
 

@@ -26,11 +26,19 @@ async function byTitle(title: string, signal?: AbortSignal): Promise<string> {
   return hit.doi ?? hit.pmcid!;
 }
 
+/** Says what is wrong with the text in the Paper box, so the next try can work. */
+export function noId(id: string) {
+  const text = id.trim();
+  if (/^(?:doi:?\s*|(?:https?:\/\/)?(?:dx\.)?doi\.org\/)?[1lI][0oO][.,]?\d{3,9}\S*$/i.test(text)) return 'This looks like a DOI with a typing mistake. A DOI starts with 10. and has a slash, like 10.1073/pnas.1015950108.';
+  if (/^(?:https?:\/\/|www\.)/i.test(text)) return 'This link has no DOI, so we cannot tell which paper it is about. Look for the study\u2019s title in the text, or press Find papers for this claim below.';
+  return 'Enter a DOI, a PMC number, a link that contains one, or the paper\u2019s title. You can also paste its text.';
+}
+
 /** Only the paper's ID, or its title when you paste one, is sent. The claim and any pasted text stay on this device. */
 export async function loadPaper(id: string, signal?: AbortSignal): Promise<Paper> {
   if (isPasted(id)) return pastedPaper(id);
   const known = findId(id) ?? (isTitle(id) ? await byTitle(id, signal) : null);
-  if (!known) throw new Error('Enter a DOI, a PMC number, a link that contains one, or the paper\u2019s title. You can also paste its text.');
+  if (!known) throw new Error(noId(id));
   const response = await fetch(`/api/paper?id=${encodeURIComponent(known)}`, { signal }).catch(error => { if (signal?.aborted) throw error; return null; });
   const body = await response?.json().catch(() => null) as Reply | null;
   if (!body) throw new Error('The paper service did not answer. Try again, or paste the text of the paper.');

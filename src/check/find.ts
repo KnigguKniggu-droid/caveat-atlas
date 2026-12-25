@@ -168,7 +168,9 @@ export function fromOpenAlex(w: any): Found | null {
 }
 
 export type SourceState = 'ok' | 'empty' | 'timeout' | 'rate_limited' | 'failed';
-export type FoundPapers = { candidates: Candidate[]; note: string; partial: boolean; sources: { europePmc: SourceState; openAlex: SourceState }; ms: number };
+export type FoundPapers = { candidates: Candidate[]; note: string; partial: boolean; sources: { europePmc: SourceState; openAlex: SourceState }; ms: number;
+  /** True when a query was still running or failed, so the list may be shorter than it could be. */
+  cut: boolean };
 
 const NOTE = 'These are candidates found by matching words. A match does not mean the paper supports the claim.';
 export const broken = (s: SourceState) => s !== 'ok' && s !== 'empty';
@@ -182,25 +184,39 @@ async function json(url: string, ms: number, headers: Record<string, string>): P
 const why = (error: any): SourceState => (error?.name === 'TimeoutError' ? 'timeout' : error?.message === 'rate_limited' ? 'rate_limited' : 'failed');
 const keep = (items: unknown, read: (x: any) => Found | null) => list(items).map(read).filter((r): r is Found => r !== null);
 
+/** Waits for every answer, but after `soft` ms the first papers are enough. A database that is still busy then counts as timed out. */
+async function settle(jobs: Promise<any>[], soft: number): Promise<PromiseSettledResult<any>[]> {
+  const out: PromiseSettledResult<any>[] = jobs.map(() => ({ status: 'rejected', reason: { name: 'TimeoutError' } }));
+  await new Promise<void>(done => {
+    let left = jobs.length, late = false, some = false;
+    const timer = setTimeout(() => { late = true; if (some) done(); }, soft);
+    jobs.forEach(async (job, i) => {
+      try { const value = await job; out[i] = { status: 'fulfilled', value }; some ||= Boolean(value?.resultList?.result?.length || value?.results?.length); } catch (reason) { out[i] = { status: 'rejected', reason }; }
+      if (!--left || (late && some)) { clearTimeout(timer); done(); }
+    });
+  });
+  return [...out];
+}
+
 /**
  * Asks both databases side by side and returns at most eight candidates.
  * Runs in the browser and on the server. In the browser each visitor has a free OpenAlex allowance of their own.
  */
-export async function searchPapers(claim: string, { openAlexKey, headers = {}, ms = 7_000 }: { openAlexKey?: string; headers?: Record<string, string>; ms?: number } = {}): Promise<FoundPapers> {
+export async function searchPapers(claim: string, { openAlexKey, headers = {}, ms = 7_000, soft = 2_500 }: { openAlexKey?: string; headers?: Record<string, string>; ms?: number; soft?: number } = {}): Promise<FoundPapers> {
   const started = Date.now();
   // Most cited first: Europe PMC's own relevance order favours this month's papers.
-  const europe = Promise.allSettled(europeQueries(claim).map(query => json('https://www.ebi.ac.uk/europepmc/webservices/rest/search?'
-    + new URLSearchParams({ query, format: 'json', resultType: 'core', pageSize: '50', sort: 'CITED desc' }), ms, headers)));
+  const europe = europeQueries(claim).map(query => json('https://www.ebi.ac.uk/europepmc/webservices/rest/search?'
+    + new URLSearchParams({ query, format: 'json', resultType: 'core', pageSize: '50', sort: 'CITED desc' }), ms, headers));
   const params = new URLSearchParams({ filter: openAlexQuery(claim), 'per-page': '50', select: 'id,doi,title,publication_year,is_retracted,cited_by_count,open_access,best_oa_location,primary_location,ids,abstract_inverted_index' });
   if (openAlexKey) params.set('api_key', openAlexKey);
-  const [a, [b]] = await Promise.all([europe, Promise.allSettled([json('https://api.openalex.org/works?' + params, ms, headers)])]);
+  const [b, ...a] = await settle([json('https://api.openalex.org/works?' + params, ms, headers), ...europe], soft);
 
   const first = a.flatMap(s => (s.status === 'fulfilled' ? keep(s.value?.resultList?.result, fromEurope) : [])), second = b.status === 'fulfilled' ? keep(b.value?.results, fromOpenAlex) : [];
   const lost = a.find(s => s.status === 'rejected');
   const europePmc: SourceState = first.length ? 'ok' : lost?.status === 'rejected' ? why(lost.reason) : 'empty';
   const openAlex: SourceState = b.status === 'rejected' ? why(b.reason) : second.length ? 'ok' : 'empty';
   const candidates = order(claim, merge([...first, ...second])).slice(0, 8).map(({ abstract, ...r }): Candidate => ({ ...r, sentence: closestSentence(claim, abstract) }));
-  return { candidates, note: NOTE, partial: broken(europePmc) || broken(openAlex), sources: { europePmc, openAlex }, ms: Date.now() - started };
+  return { candidates, note: NOTE, partial: broken(europePmc) || broken(openAlex), sources: { europePmc, openAlex }, ms: Date.now() - started, cut: Boolean(lost) };
 }
 
 /** Puts papers about the whole claim first. A word in the title counts twice, a word in the closest sentence once. */

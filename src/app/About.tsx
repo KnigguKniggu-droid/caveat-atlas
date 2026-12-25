@@ -50,7 +50,7 @@ export function About() {
           <p><b>Our own direction model.</b> It learned from labels that medical doctors gave to trial reports. On 1,908 passages it never saw, the directions it stated were right 443 of 489 times. Our old rules were right 317 of 395 times. In the app it must also find the passage: there, its warnings were right 252 of 297 times.</p>
           <p><b>A stock model that labels claims.</b> On 340 public SciFact pairs it was right 215 times. When it said &ldquo;contradicts&rdquo;, it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.</p>
           <p><b>Our own claim model.</b> On 125 new claims, written by an AI assistant, it answered 50 and was right 48 times. On a second set it backed 15 of 30 claims that had one wrong detail, so we left it out.</p>
-          <p><b>Our own figure model.</b> On 656 panels from 263 papers it never saw, it named 384 and was right 365 times. It stays silent on the rest. We hid one kind, scatter plots, after seeing this test, so the number is slightly optimistic.</p>
+          <p><b>Our own figure model.</b> On 656 panels from 263 papers it never saw, it named 384 and was right 365 times. It stays silent on the rest. We hid one kind, scatter plots, after seeing this test, so the number is slightly optimistic. The app now adds the words of the caption. On 270 new panels from 213 other papers, the picture alone was right 125 of 132 times, and picture and caption together 135 of 142 times.</p>
         </div>
       </section>
 

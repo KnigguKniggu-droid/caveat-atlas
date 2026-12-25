@@ -66,7 +66,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
   }, [values, rows, ticks, log]);
   const bars = useMemo(() => (px && box && axis ? readBars(px, box, axis) : null), [px, box, axis]);
   const picked = useMemo(() => (px && box && axis ? points.map(p => readPoint(px, box, axis, p)).filter(p => p !== null) : []), [px, box, axis, points]);
-  const kinds = kindsOf(usePanels(px, near), box && { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
+  const kinds = kindsOf(usePanels(px, near, figure.caption.length ? `${figure.label}. ${figure.caption.join(' ')}` : ''), box && { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
   const shown = picked.length ? picked : bars?.items ?? [];
   const scale = useMemo(() => (bars && box && axis ? scaleOf(bars, box, axis, ticks) : null), [bars, box, axis, ticks]);
 
@@ -102,7 +102,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
   }
 
   const unit = px ? Math.max(px.width, px.height) / 600 : 1; // keeps the marks the same size on every image
-  const step = !px && error ? '' : !px ? 'Opening the figure.' : !box ? 'Click inside the chart you want to read.' : !axis ? 'Type the axis values that stand beside marks A and B. Click beside the axis to move a mark.' : bars?.items.length ? 'Bars are read. Click a line or a marker to read it instead.' : `${bars?.note ?? ''} Click a line or a marker to read it.`;
+  const step = !px && error ? '' : !px ? 'Opening the figure.' : !box ? 'Click inside the chart you want to read.' : !axis ? 'Type the axis values that stand beside marks A and B. Click beside the axis to move a mark.' : bars?.items.length ? 'Bars are read. Touching bars of the same height count as one. Click a line or a marker to read it instead.' : `${bars?.note ?? ''} Click a line or a marker to read it.`;
   if (!image) return <p className={css.state}>{figure.rights ? `${figure.label} belongs to another source: “${figure.rights}”` : `The open collection holds no image for ${figure.label}.`} <a href={paper.url} target="_blank" rel="noreferrer">See it in the paper</a>.</p>;
   return (
     <div className={css.reader} ref={frame}>
@@ -119,7 +119,7 @@ export function FigureReader({ figure, paper, index = 0, start }: { figure: Figu
       <div className={css.side}>
       {scale && !picked.length && <Verdict scale={scale} names={[bars!.items.indexOf(scale.high) + 1, bars!.items.indexOf(scale.low) + 1]} floor={box?.floor} />}
       <p className={css.state} role="status">{error || miss || step}</p>
-      {kinds.length > 0 && <div className={css.kinds}><h3>What to check in this figure</h3>{kinds.map(k => <p key={k.kind}><b>{k.name}.</b> {k.check}</p>)}<small>Our own small image model named {kinds.length > 1 ? 'these kinds' : 'this kind'} of picture. It can be wrong.</small></div>}
+      {kinds.length > 0 && <div className={css.kinds}><h3>What to check in this figure</h3>{kinds.map(k => <p key={k.kind}><b>{k.name}.</b> {k.check}</p>)}<small>Our own small image model named {kinds.length > 1 ? 'these kinds' : 'this kind'} of picture{figure.caption.length ? ', with help from the caption' : ''}. It can be wrong.</small></div>}
       {box && <div className={css.axis}>
         {(['A', 'B'] as const).map((name, i) => <label key={name}>Value at {name}<input inputMode="decimal" value={values[i]} onChange={e => setValues(values.map((v, k) => (k === i ? e.target.value : v)))} /></label>)}
         <label className={css.box}><input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />Log axis</label>

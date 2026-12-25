@@ -104,6 +104,8 @@ function reason(error: unknown): string {
 // ---------- text ----------
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+/** Removes tags such as <i> and <h4>. In "those sleeping < 5 h (OR = 4.50) or > 7 h" the signs belong to the sentence. */
+const untag = (html: string) => html.replace(/<\/?[a-z][\w:-]*(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*\/?>/gi, '');
 
 const ABBREVIATION = new RegExp('(?:^|[\\s(\\[])(?:' + [
   'e\\.g', 'i\\.e', 'vs', 'v', 'cf', 'ca', 'approx', 'al', 'etc', 'resp', 'viz', 'figs?', 'eqs?', 'eqn', 'refs?', 'secs?',
@@ -398,7 +400,7 @@ async function lookUp(id: { doi: string } | { pmcid: string }, meta: Meta, signa
   meta.doi ??= match.doi ? String(match.doi).toLowerCase() : null;
   meta.pmcid ??= /^PMC\d+$/.test(match.pmcid ?? '') ? match.pmcid : null;
   meta.pmid ??= match.pmid ? String(match.pmid) : null;
-  meta.title ??= match.title ? squash(entities(String(match.title).replace(/<[^>]+>/g, ''))) : null;
+  meta.title ??= match.title ? squash(entities(untag(String(match.title)))) : null;
   meta.year ??= Number(match.pubYear) || null;
   meta.authors ??= match.authorString?.replace(/\.$/, '') ?? null;
   meta.journal ??= match.journalInfo?.journal?.title ?? match.bookOrReportDetails?.publisher ?? null;
@@ -408,7 +410,7 @@ async function lookUp(id: { doi: string } | { pmcid: string }, meta: Meta, signa
   const blocks: Block[] = [];
   for (const part of match.abstractText.split(/(?=<h4>)/)) {
     const head = /^<h4>(.*?)<\/h4>/.exec(part)?.[1];
-    const text = squash(entities(part.replace(/^<h4>.*?<\/h4>/, '').replace(/<[^>]+>/g, '')));
+    const text = squash(entities(untag(part.replace(/^<h4>.*?<\/h4>/, ''))));
     if (text) blocks.push({ heading: head ? 'Abstract > ' + squash(head) : 'Abstract', type: 'abstract', kind: 'prose', paragraphs: [text] });
   }
   return blocks.length ? blocks : null;
@@ -428,7 +430,7 @@ async function fromOpenAlex(doi: string, meta: Meta, signal: AbortSignal): Promi
   if (result.status === 404) throw new Upstream('not_found');
   const work = json(result);
   if (String(work?.doi ?? '').toLowerCase() !== 'https://doi.org/' + doi) throw new Upstream('different_paper');
-  meta.title ??= work.title ? squash(entities(String(work.title).replace(/<[^>]+>/g, ''))) : null;
+  meta.title ??= work.title ? squash(entities(untag(String(work.title)))) : null;
   meta.year ??= Number(work.publication_year) || null;
   meta.journal ??= work.primary_location?.source?.display_name ?? null;
   meta.authors ??= work.authorships?.map((a: any) => a.author?.display_name).filter(Boolean).slice(0, 12).join(', ') || null;

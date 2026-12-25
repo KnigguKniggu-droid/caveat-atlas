@@ -3,7 +3,7 @@ import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('@/') ? new URL(`../src/${name.slice(2)}.ts`, import.meta.url).href : name, context) });
-const { closestSentence, europeQueries, fromEurope, fromOpenAlex, merge } = await import('../src/check/find.ts');
+const { closestSentence, europeQueries, fromEurope, fromOpenAlex, merge, searchPapers } = await import('../src/check/find.ts');
 const { POST } = await import('../src/app/api/search/route.ts');
 
 const europe = { id: '1', source: 'MED', pmid: '1', pmcid: 'PMC1', doi: '10.1/ABC', title: 'Handwriting and <i>memory</i> in children: a classroom trial of recall.', pubYear: '2020', journalInfo: { journal: { title: 'J Test' } }, isOpenAccess: 'Y', license: 'cc by', citedByCount: 5, abstractText: '<h4>Background</h4>Typing is common in schools today. <h4>Results</h4>Children who used handwriting showed better memory than children who typed (p &lt; 0.05).', pubTypeList: { pubType: ['Journal Article'] } };
@@ -48,4 +48,11 @@ test('never more than eight', () => using(url => answer(url.includes('openalex')
 test('bad input is refused', async () => {
   assert.equal((await ask('Handwriting helps children', 'text/plain')).status, 415); assert.equal((await ask('')).status, 400); assert.equal((await ask('the of and')).status, 400); assert.equal((await ask('word '.repeat(300))).status, 413);
   assert.equal((await POST(new Request('http://x', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' }))).status, 400);
+});
+test('a slow database does not hold back the list, and a list that was cut short is not kept', async () => {
+  const slow = (_, { signal }) => new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason))), real = globalThis.fetch;
+  globalThis.fetch = (url, init) => (String(url).includes('openalex') ? slow(url, init) : Promise.resolve(answer({ resultList: { result: [europe] } })));
+  try { const found = await searchPapers('Handwriting helps children remember', { ms: 1500, soft: 50 }); assert.equal(found.candidates.length, 1); assert.equal(found.sources.openAlex, 'timeout'); assert.equal(found.partial, true); assert.ok(found.ms < 1000, String(found.ms)); } finally { globalThis.fetch = real; }
+  let calls = 0; // one of the Europe PMC queries fails: the next visitor asks again
+  await using(url => { calls++; return url.includes('openalex') ? answer({ results: [] }) : calls === 2 ? new Response('', { status: 500 }) : answer({ resultList: { result: [europe] } }); }, async () => { const claim = 'Handwriting helps pupils remember spelling'; assert.equal((await (await ask(claim)).json()).candidates.length, 1); const before = calls; await ask(claim); assert.ok(calls > before); });
 });

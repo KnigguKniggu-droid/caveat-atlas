@@ -36,6 +36,6 @@ export async function POST(request: Request): Promise<Response> {
   const found = await searchPapers(text, { openAlexKey: process.env.OPENALEX_API_KEY, headers: { 'User-Agent': 'caveat-atlas/1.0' } });
   if (!found.candidates.length && broken(found.sources.europePmc)) return fail(503, 'sources_unavailable', 'The paper databases did not answer. Try again, or paste a DOI.');
   // A timeout may pass, so only a settled answer is kept.
-  if (!broken(found.sources.europePmc) && (!broken(found.sources.openAlex) || found.sources.openAlex === 'rate_limited')) { if (cache.size >= 300) cache.delete(cache.keys().next().value!); cache.set(key, found); }
+  if (!found.cut && !broken(found.sources.europePmc) && (!broken(found.sources.openAlex) || found.sources.openAlex === 'rate_limited')) { if (cache.size >= 300) cache.delete(cache.keys().next().value!); cache.set(key, found); }
   return Response.json({ ok: true, ...found }, { headers: HEADERS });
 }

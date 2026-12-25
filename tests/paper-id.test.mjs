@@ -34,3 +34,11 @@ test('an extra or repeated parameter is refused', async () => {
 });
 
 test('a sentence is not an ID', () => { for (const value of ['Handwriting helps children remember', 'We gave 36 students a pen.']) assert.equal(isId(value), false); });
+
+test('an abstract keeps "< 5 h" and "p < 0.001", and loses only its tags', async () => {
+  const abstractText = '<h4>Results</h4>Those sleeping < 5 h (OR = 4.50) or 5 to 6 h (OR = 4.24) were at greater risk than those sleeping > 7 h per night (<i>P</i><0.05). CO<sub>2</sub> rose (p<.001) in <span class="x">both</span> groups.';
+  globalThis.fetch = async url => /europepmc/.test(String(url)) ? Response.json({ resultList: { result: [{ doi: '10.1000/x', title: 'Sleep of <i>Mus</i> under < 5 h and > 7 h', abstractText }] } }) : new Response('{}', { status: 404 });
+  const body = await (await byId('10.1000/x')).json();
+  assert.equal(body.paper.title, 'Sleep of Mus under < 5 h and > 7 h');
+  assert.equal(body.sections.flatMap(s => s.sentences).map(s => s.text).join(' '), 'Those sleeping < 5 h (OR = 4.50) or 5 to 6 h (OR = 4.24) were at greater risk than those sleeping > 7 h per night (P<0.05). CO2 rose (p<.001) in both groups.');
+});

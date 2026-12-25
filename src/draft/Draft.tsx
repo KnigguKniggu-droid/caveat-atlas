@@ -34,7 +34,7 @@ export function Draft() {
     finally { moved.current = document.activeElement === main.current; setBusy(false); }
   };
   const pairs = result?.pairs ?? [], flagged = pairs.filter(p => p.none || p.against || p.retracted || p.rows?.some(r => r.status === 'different')), finished = pairs.length > 0 && pairs.every(p => p.state === 'done' || p.state === 'failed');
-  const unlinked = sentences.filter(s => s.cites && !s.ids.length && !s.mixed).length, mixed = sentences.filter(s => s.mixed).length, read = pairs.filter(p => p.state === 'done').length;
+  const lost = sentences.filter(s => s.cites && !s.ids.length && !s.mixed), unlinked = lost.length, mixed = sentences.filter(s => s.mixed).length, read = pairs.filter(p => p.state === 'done').length;
 
   return (
     <section className={css.section} id="draft" aria-labelledby="draft-title">
@@ -52,7 +52,7 @@ export function Draft() {
       </div>
       {pairs.length > 0 && <>
         {finished && <h3 className={css.sum}>{flagged.length ? `${plural(flagged.length, 'citation')} of ${pairs.length} ${flagged.length === 1 ? 'needs' : 'need'} a second look.` : read ? 'No difference found. That does not mean every claim is right.' : 'We could not open these papers, so nothing was checked.'}</h3>}
-        {unlinked > 0 && <p>{plural(unlinked, 'cited sentence')} {unlinked === 1 ? 'has' : 'have'} no DOI that we could match to one paper, so we did not check {unlinked === 1 ? 'it' : 'them'}.</p>}
+        {unlinked > 0 && <p>{plural(unlinked, 'cited sentence')} {unlinked === 1 ? 'has' : 'have'} no DOI that we could match to one paper, so we did not check {unlinked === 1 ? 'it' : 'them'}: {lost.slice(0, 3).map(s => `\u201c${s.claim.length > 110 ? `${s.claim.slice(0, 110).replace(/\s+\S*$/, '')}\u2026` : s.claim}\u201d`).join(', ')}{unlinked > 3 && ` and ${unlinked - 3} more`}.</p>}
         {mixed > 0 && <p>{plural(mixed, 'sentence')} {mixed === 1 ? 'cites' : 'cite'} several papers, and we could not tell which words belong to which paper, so we did not check {mixed === 1 ? 'it' : 'them'}.</p>}
         <ol className={css.list}>{pairs.map(p => <Item key={`${p.sentence}-${p.id}`} pair={p} stopped={!busy} />)}</ol>
       </>}
