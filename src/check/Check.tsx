@@ -256,7 +256,7 @@ function status(s: { phase: Phase; progress: Progress | null; models: string; me
   }
   if (s.claim.length >= 300) return 'Only the first 300 characters fit here. For more, use Check a whole draft below.';
   if (isPasted(s.source)) return `Pasted text, ${s.source.trim().split(/\s+/).length.toLocaleString('en')} words. It stays in this browser.`;
-  return 'Press Enter to check. The claim stays in this browser.';
+  return 'Press Check conditions. The claim stays in this browser.';
 }
 
 function Marked({ claim, rows, active, onPick }: { claim: string; rows: Row[]; active: ConditionKey | null; onPick: (k: ConditionKey) => void }) {

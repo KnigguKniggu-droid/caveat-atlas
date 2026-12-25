@@ -17,6 +17,11 @@ test('the caveat holds the exact words of the claim and the paper', () => {
   assert.doesNotMatch(out, /undefined|null|not confirm/);
 });
 
+test('a quote that ends its sentence gives one full stop', () => {
+  const out = caveat([row('population', span(claim, 'children'), 'We tested 36 university students.')], paper([]));
+  assert.match(out, /\u201cWe tested 36 university students\u201d\.$/);
+});
+
 test('a missing condition is "could not confirm", with what was read', () => {
   assert.match(caveat([differs, missing], paper([])), /could not confirm \u201c40%\u201d in the text we read\./);
   assert.match(caveat([differs, missing], paper([], { coverage: 'abstract' })), /could not confirm \u201c40%\u201d in the abstract\./);

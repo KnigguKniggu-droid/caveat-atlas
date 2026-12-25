@@ -47,7 +47,7 @@ await Promise.all([
     await until(page, () => document.querySelector('main').dataset.phase === 'error', null, 30_000); return text(page, '.state');
   }),
   flow('stop, then run again', async page => {
-    await press(page, 'Run it live'); await press(page, 'Stop'); expect(/Press Enter/.test(await text(page, '.state')), 'did not stop');
+    await press(page, 'Run it live'); await press(page, 'Stop'); expect(/Press Check conditions/.test(await text(page, '.state')), 'did not stop');
     await press(page, 'Check conditions'); await done(page);
   }),
   flow('if the models fail, the saved result comes back', async page => {
