@@ -98,7 +98,7 @@ export function About() {
             <h3>AI models</h3>
             <p>Finding sentences: <a href="https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2">ms-marco-MiniLM-L-6-v2</a> by cross-encoder, Apache-2.0, trained on MS MARCO, which Microsoft offers for non-commercial research. ONNX copy by Xenova.</p>
             <p>Picking exact words: <a href="https://huggingface.co/deepset/tinyroberta-squad2">tinyroberta-squad2</a> by deepset, CC BY 4.0, trained on SQuAD 2.0. ONNX copy by onnx-community.</p>
-            <p>Naming figures: our own model, trained from MobileNetV4-small (timm, Apache-2.0) on panels from <a href="/trained/figure-kind-papers.json">872 open-access papers</a>, CC BY or CC0.</p>
+            <p>Naming figures: our own model, trained from MobileNetV4-small (timm, Apache-2.0). Training, tuning and test used panels from <a href="/trained/figure-kind-papers.json">872 open-access papers</a>, CC BY or CC0.</p>
             <p>Written rules, not the AI, decide Same or Different.</p>
             <h3>Software and fonts</h3>
             <p>ONNX Runtime Web, Next.js and React, MIT. Hugging Face Tokenizers, Apache-2.0. Bricolage Grotesque and STIX Two Text, SIL Open Font License 1.1.</p>

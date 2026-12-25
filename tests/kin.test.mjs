@@ -53,3 +53,22 @@ test('mice are not confirmed by a study that names only people', () => {
   assert.equal(illness('Targeted strategies support mice with cognitive decline', own)?.text, 'mice');
   assert.equal(illness('Targeted strategies support adults', own), null);
 });
+test('rice husk ash is not an animal that the study forgot', () => {
+  const own = lines('methods', 'Concrete cylinders with ash were tested by the authors and 3 individuals.');
+  assert.equal(illness('Adding rice husk ash to concrete did not lower its compressive strength', own), null);
+});
+test('twelve percent in words counts like 12%, but an increase does not confirm a decrease', async () => {
+  const { amount } = await import('../engine/reader.mjs');
+  const said = t => amount('Exercise reduced blood pressure by 12%', lines('abstract', t))?.status;
+  assert.equal(said('Exercise reduced blood pressure by 12 percent after eight weeks.'), 'same');
+  assert.notEqual(said('Exercise increased blood pressure by 12% after eight weeks.'), 'same');
+});
+test('third-grade students are not second-grade students', async () => {
+  const { people } = await import('../engine/reader.mjs');
+  const own = lines('methods', 'Eighty second-grade students took part in the program.');
+  assert.ok(people('Reading aloud helped third-grade students', own).found.some(f => f.status === 'different'));
+});
+test('patients are not confirmed by a survey of football fans', () => {
+  assert.equal(illness('Patients had better quality of life one year later', lines('methods', 'Survey participants were assigned to one of four vignettes.'))?.text, 'Patients');
+  assert.equal(illness('Patients had better quality of life one year later', lines('methods', 'Sixty adults with chronic kidney disease took part.')), null);
+});

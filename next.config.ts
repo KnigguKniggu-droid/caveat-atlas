@@ -14,7 +14,7 @@ const config: NextConfig = {
   agentRules: false,
   async headers() {
     return [
-      { source: '/:path*', headers: [...isolation, { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
+      { source: '/:path*', headers: [...isolation, { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'no-referrer' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },
       { source: '/vendor/:path*', headers: forever },
       { source: '/models/:path*', headers: forever },
       { source: '/trained/:path*', headers: forever },

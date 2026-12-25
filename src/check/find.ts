@@ -202,3 +202,10 @@ export async function searchPapers(claim: string, { openAlexKey, headers = {}, m
   const candidates = order(claim, merge([...first, ...second])).slice(0, 8).map(({ abstract, ...r }): Candidate => ({ ...r, sentence: closestSentence(claim, abstract) }));
   return { candidates, note: NOTE, partial: broken(europePmc) || broken(openAlex), sources: { europePmc, openAlex }, ms: Date.now() - started };
 }
+
+/** Puts papers about the whole claim first. A word in the title counts twice, a word in the closest sentence once. */
+export function byFit(claim: string, list: Candidate[]): Candidate[] {
+  const keys = claimWords(claim).map(w => w.key.slice(0, 6)), has = (text: string, key: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(key));
+  const score = (c: Candidate) => keys.reduce((n, k) => n + (has(c.title, k) ? 2 : 0) + (has(c.sentence ?? '', k) ? 1 : 0), 0);
+  return list.map((c, i) => ({ c, i, s: score(c) })).sort((a, b) => b.s - a.s || a.i - b.i).map(x => x.c);
+}

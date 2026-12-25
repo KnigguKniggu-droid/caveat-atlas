@@ -1,5 +1,7 @@
 # Caveat Atlas
 
+**[Open the app](https://caveat-atlas.vercel.app)** · [![CI](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/ci.yml/badge.svg)](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/ci.yml)
+
 Paste a claim and the paper it cites. See which conditions of the study match your claim, with the exact sentence from the paper.
 
 ![Caveat Atlas compares a claim with the sentences of the paper it cites](docs/screenshot.png)
@@ -96,7 +98,7 @@ The first `npm run dev` downloads two AI models (110 MB) from Hugging Face and c
 | `src/app/api/` | The server routes that fetch papers and figures, and search |
 | `tests/` | Unit tests |
 
-**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number, or the title of a reference that has no DOI. It asks Crossref for that DOI. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
+**Your data.** When you check one paper or a draft, your words and any pasted paper stay on your device. The server receives only the DOI or PMC number, or the title of a reference that has no DOI. One pasted line in the Paper box counts as a title. The server asks Crossref for the DOI of a title, and asks Europe PMC and OpenAlex if Crossref has no exact match. When you search for papers, the claim goes through the server to Europe PMC and OpenAlex. There are no accounts, no analytics and no database. A link you copy contains your claim.
 
 ## How often is it right?
 
@@ -122,7 +124,7 @@ An earlier version scored 5 of 8 and 70 of 82 on a different set. We fixed what 
 
 We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.
 
-**Random new papers, every day.** A GitHub job picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. On December 25, 2026 it read 60 papers ([run](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51824328393)):
+**Random new papers.** A GitHub job, scheduled for every day, picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. On December 25, 2026 it read 60 papers ([run](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51824328393)):
 
 | Test | Right |
 | --- | --- |
@@ -132,7 +134,7 @@ We also tested a stock AI model that labels a claim as supported or contradicted
 | The people or animals are swapped, and the app does not say Same | 12 of 12 |
 | The claim goes to the wrong paper, and at most one condition says Same | 58 of 59 |
 
-This test is easier than real claims, because each claim uses the paper's own words. Its first run caught 0 of 6 reversed claims, so we wrote a rule for them. Run it yourself: `npm run fresh`.
+This test is easier than real claims, because each claim uses the paper's own words. Its first run caught 0 of 6 reversed claims, so we wrote a rule for them. Run it yourself while the app is running: `npm run fresh -- 10 1 http://localhost:3000`.
 
 **The direction model.** We trained a small linear model (250 KB) to read whether a sentence says that an outcome went up, went down or did not change. It learned from labels that medical doctors gave to trial reports ([Evidence Inference 2.0](https://github.com/jayded/evidence-inference)). On 1,908 test passages that it never saw:
 
@@ -168,7 +170,7 @@ For SLAY HACKS we wrote a new app: the live check, the condition engine, the pap
 - **Claude Code**, with Claude Opus 5.6, wrote much of the code and the tests under our direction.
 - **Google AI Mode** reviewed our plans and suggested features. The BibTeX reader and the bookmark came from its list.
 - **ElevenLabs** made the voice, the music and the sound effects of our demo video.
-- **Adaption** processed 1,200 made-up training rows for us. It changed the answer in 340 of them, so nothing from it is in this app.
+- **Adaption** rewrote 1,200 made-up practice rows for us and made 200 new ones. It changed the answer in 340 of the 1,200, so we trained nothing with them. The new rows showed us faults in our rules, such as "12 percent" not being read like "12%", and we fixed those.
 
 ## Credits and licences
 
@@ -181,9 +183,9 @@ For SLAY HACKS we wrote a new app: the live check, the condition engine, the pap
 
 The direction model learned from Evidence Inference 2.0: MIT License, Copyright (c) 2019 Eric Lehman, Jay DeYoung, Regina Barzilay, Byron C. Wallace. We ship numbers only, no article text.
 
-The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We trained it on figure panels from 872 open-access papers with a CC BY or CC0 licence. `public/trained/figure-kind-papers.json` lists every paper.
+The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We used figure panels from 872 open-access papers with a CC BY or CC0 licence: 526 for training, 83 for tuning and 263 for the test. `public/trained/figure-kind-papers.json` lists every paper.
 
-**Data.** Paper text comes from PubMed Central open data, NCBI BioC, [Europe PMC](https://europepmc.org) and [OpenAlex](https://openalex.org). Each paper keeps its own licence. [SciFact](https://github.com/allenai/scifact) by the Allen Institute for AI (CC BY-NC 2.0) was used for testing only and is not in this repository.
+**Data.** Paper text comes from PubMed Central open data, NCBI BioC, [Crossref](https://www.crossref.org), [Europe PMC](https://europepmc.org) and [OpenAlex](https://openalex.org). Each paper keeps its own licence. [SciFact](https://github.com/allenai/scifact) by the Allen Institute for AI (CC BY-NC 2.0) was used for testing only and is not in this repository.
 
 **Papers saved as examples** in `public/examples/`, all CC BY:
 

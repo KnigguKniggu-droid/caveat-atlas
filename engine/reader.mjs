@@ -27,7 +27,7 @@ const LEVEL = { 'primary school pupils': '(?:primary|elementary|grade)[- ]school
 const age = compile(AGE), sex = compile(SEX), level = compile(LEVEL);
 const ANIMAL = word(Object.values(L.ORGANISMS).join('|'));
 const PART = /\b(?:participants?|subjects|volunteers?|students?|pupils|patients?|children|adolescents?|teenagers?|adults?|men|women|males?|females?|girls|boys|respondents?|graders?|athletes|players|people|individuals|undergraduates?|users|year[- ]olds?)\b/i;
-const JOIN = /\b(?:recruit\w*|took part|participat\w+|enrol\w+|included|randomi[sz]ed|randomly|assigned|completed|consist\w*|compris\w*|sample|aged?|years|n ?= ?\d|eligible|volunteered|recorded in|performed in|tested|invited|respond\w*|survey\w*|undergraduate|year[- ]olds?)\b/i;
+const JOIN = /\b(?:recruit\w*|took part|participat\w+|enrol\w+|included|randomi[sz]ed|randomly|assigned|completed|consist\w*|compris\w*|sample|aged?|years|n ?= ?\d|eligible|volunteered|recorded in|performed in|tested|invited|respond\w*|survey\w*|undergraduate|year[- ]olds?|trained|taught|practi[cs]ed|(?:observations?|data|samples?) (?:came|come|were (?:obtained|collected|taken)) from|(?:study|work|trial|experiment|analysis|we|authors) (?:examined|studied|observed) (?:\d[\d,]* )?(?:[\w-]+ ){0,3}(?:students?|pupils|patients?|children|adolescents?|teenagers?|adults?|learners|trainees|men|women|males?|females?|mice|rats|zebrafish))\b/i;
 
 const band = n => n < 13 ? 'child' : n < 18 ? 'teen' : n < 65 ? 'adult' : 'older';
 function ages(raw) {
@@ -66,12 +66,15 @@ function trait(claim, own) {
   return own.some(s => same.test(s.text)) ? null : { start: m.index, end: m.index + m[0].length, text: m[0], words: m[1] };
 }
 /** A claim about mice is not confirmed by a study that never names a mouse. */
+const BEAST = /\b(?:mice|mouse|rats?|rabbits?|dogs?|cats?|pigs?|piglets?|monkeys?|macaques?|zebrafish|flies|sheep|cows?|cattle|horses?|chickens?|hamsters?|ferrets?|bees|bumblebees|honeybees)\b/i;
 function beast(claim, own) {
-  for (const source of Object.values(L.ORGANISMS)) { const rx = word(source), m = rx.exec(claim); if (m && PART.test(own.map(s => s.text).join(' ').slice(0, 200000)) && !own.some(s => rx.test(s.text))) return { start: m.index, end: m.index + m[0].length, text: m[0], words: m[0] }; }
-  return null;
+  const m = BEAST.exec(claim); if (!m) return null; const kind = Object.values(L.ORGANISMS).map(x => word(x)).find(rx => rx.test(m[0])) ?? new RegExp(`\\b${m[0].replace(/s$/i, '')}s?\\b`, 'i');
+  return own.some(s => PART.test(s.text)) && !own.some(s => kind.test(s.text)) ? { start: m.index, end: m.index + m[0].length, text: m[0], words: m[0] } : null;
 }
 export function illness(claim, own) {
   const other = beast(claim, own); if (other) return other;
+  // "Patients" need a study that speaks of patients, a clinic or an illness of its own.
+  const sick = /\b(?:in)?patients?\b/i.exec(claim); if (sick && !own.some(s => /\b(?:in|out)?patients?\b|\bhospital|\bclinic|\bdiagnos|\bdisease|\bdisorder|\bsymptom|\bsurg|\bcancer|\bsyndrome/i.test(s.text))) return { start: sick.index, end: sick.index + sick[0].length, text: sick[0], words: sick[0] };
   const m = ILL.exec(claim); if (!m) return trait(claim, own);
   const words = m[1].split(/\b(?:who|that|and|or|by|in|on|at|for|after|during|when|than|to|from|more|less|remember\w*|improv\w*|reduc\w*|increas\w*|lower\w*|had|have|has|gets?|is|are|was|were|can|did|do|does)\b/i)[0].trim(), keys = terms(words); if (!keys.length) return null;
   const known = keys.some(k => own.some(s => terms(s.text).some(t => t === k || (k.length > 4 && t.slice(0, 4) === k.slice(0, 4)))));
@@ -79,6 +82,9 @@ export function illness(claim, own) {
   return known ? trait(claim, own) : { start, end, text: claim.slice(start, end), words };
 }
 
+const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'], GRADE = new RegExp(`\\b(?:(${NTH.join('|')})|(\\d{1,2})(?:st|nd|rd|th))[- ]grade(?:rs?)?\\b`, 'i');
+/** School grades named in a text, as numbers. */
+const grades = text => [...new Set([...text.matchAll(new RegExp(GRADE.source, 'gi'))].map(m => (m[1] ? NTH.indexOf(m[1].toLowerCase()) + 1 : +m[2])))];
 /** Compares one describing word at a time. One clear mismatch is enough. */
 export function people(claim, own) {
   const found = [], animal = ANIMAL.test(claim) && !PART.test(claim.replace(/\b(?:fe)?males?\b/gi, '')), group = participants(own, animal);
@@ -108,6 +114,8 @@ export function people(claim, own) {
   }
   check(age, group.age, k => FIT[k], k => APART[k]);
   check(level, group.level, k => [k], k => Object.keys(LEVEL).filter(x => x !== k));
+  const mine = grades(claim), told = mine.length === 1 ? group.lines.filter(s => grades(s.text).length) : [];
+  if (told.length && !own.some(s => grades(s.text).includes(mine[0])) && !own.some(s => /\bgrades? (?:K|\d{1,2}) ?(?:-|–|to|and|through) ?\d/i.test(s.text))) { const m = GRADE.exec(claim); found.push({ claim: span(claim, m), key: 'grade', status: 'different', lines: told, label: new RegExp(GRADE.source, 'i').exec(told[0].text)[0], kinds: [] }); }
   check(sex, group.sex, k => [k], k => [k === 'female' ? 'male' : 'female']);
   return { found, lines: group.lines };
 }
@@ -174,7 +182,7 @@ const about = (list, own) => list.map(o => ({ o, s: own.filter(s => o.rx.test(s.
 const TESTED = /\b(?:end[- ]?points?|measur\w+|assess\w+|test(?:s|ed)?|record\w*|evaluat\w+|scor\w+|outcome|questionnaire|scale|task|found|showed?|significant\w*|increas\w+|decreas\w+|reduc\w+|improv\w+|higher|lower|difference|effect|compared|p ?[<=])\b/i;
 
 // One of these is a part of the other, so a paper on one is no proof that the other was not tested.
-const PART_OF = { memory: 'thinking', attention: 'thinking', intelligence: 'thinking', 'reaction time': 'thinking', 'test scores': 'grades', fat: 'weight' };
+const PART_OF = { 'F1 score': 'accuracy', AUC: 'accuracy', sensitivity: 'accuracy', memory: 'thinking', attention: 'thinking', intelligence: 'thinking', 'reaction time': 'thinking', 'test scores': 'grades', fat: 'weight' };
 const kin = (a, b) => PART_OF[a] === b || PART_OF[b] === a;
 export function outcome(parsed, own, all) {
   const first = parsed.outcomes[0]; if (!first) return null;
@@ -200,7 +208,7 @@ export function exposure(parsed, claim, own, all) {
   }
   // No everyday word fits: use the words in front of the verb.
   const head = parsed.before.text.replace(/\s+(?:for|after|during|before|at|on|every|within|in|from|over)\s.*$/i, '').replace(/\s+$/, ''), cut = DOSE.exec(head)?.[0].length ?? 0, text = head.slice(cut), at = parsed.before.start + cut, stems = terms(text.replace(/\d[\d.,]*\s*(?:%|°?[A-Za-zµμ]{1,3}(?: ?[A-Z]\w{0,3})?(?:\/\w+)?(?![\w-]))?/g, ' ')); if (!stems.length || PART.test(text) && stems.length < 3) return null;
-  const lines = own.map(s => ({ s, n: stems.filter(t => terms(s.text).includes(t)).length })).filter(x => x.n >= Math.max(1, Math.ceil(stems.length * 0.6))).sort((a, b) => b.n - a.n).map(x => x.s);
+  const lines = own.map(s => ({ s, n: stems.filter(t => terms(claims(s.text)).includes(t)).length })).filter(x => (!/^(?:no|not|never|without)\b/i.test(text) || NONE.test(x.s.text)) && x.n >= Math.max(1, Math.ceil(stems.length * 0.6))).sort((a, b) => b.n - a.n).map(x => x.s);
   return { claim: { start: at, end: at + text.length, text }, status: lines.length ? 'same' : 'not-stated', lines };
 }
 
@@ -308,9 +316,19 @@ export { L };
 
 // ---------- phrases that the word lists do not know ----------
 /** Checks a phrase from the claim against the study's own sentences. */
+/** "A decrease of 13 percent in cell migration distance with X": the words after "in" are what was measured. */
+export function changed(claim) {
+  const m = /\b(?:increase|decrease|reduction|rise|drop|decline|gain|improvement|change)s?(?: of (?:about |around |nearly |almost |up to )?\d+(?:\.\d+)? ?(?:%|per ?cent\b))? in ((?:the |their )?)((?:[\w-]+ ){0,4}?[\w-]+)(?=[,.;]|$| (?:with|after|for|among|compared|when|under|following|than|by|using|from|at|on|during|in|versus|vs|and|or|was|were|is|are)\b)/i.exec(claim);
+  if (!m) return null; const end = m.index + m[0].length; return { start: end - m[2].length, end, text: m[2] };
+}
+const TELLS = /\b(?:(?:primary|main|secondary) (?:outcome|end ?point|measure)|outcomes?|metrics?|measured|assessed|recorded)\b/i;
+/** One sentence is enough when it names the measure as a measure and holds every word of it. */
+export function measuredAs(span, own) { const stems = terms(span.text), lines = own.filter(s => TELLS.test(s.text) && stems.every(t => terms(s.text).includes(t))); return stems.length && lines.length ? { claim: span, status: 'same', lines } : null; }
+/** The sentence without the part that it leaves out or denies: "time rather than success rate", "excluded general titles". */
+const claims = text => text.replace(/\b(?:rather than|instead of|exclud(?:ed|es|ing)|(?:do|does|did) not (?:confirm|measure|assess|test|include|examine|support)|(?:was|were) not (?:measured|assessed|tested|included|supported))\b[^,.;]*/gi, ' ');
 export function phrase(claimSpan, own) {
   const stems = terms(claimSpan.text); if (!stems.length || /^(?:their|his|her|its|they|it)\b/i.test(claimSpan.text)) return null;
-  const lines = own.map(s => { const t = terms(s.text); return { s, n: stems.filter(x => t.includes(x)).length }; }).filter(x => x.n >= Math.max(1, Math.ceil(stems.length * 0.6)) && (stems.length > 1 || x.n)).sort((a, b) => b.n - a.n).map(x => x.s);
+  const none = /^(?:no|not|never|without)\b/i.test(claimSpan.text), lines = own.map(s => { const t = terms(claims(s.text)); return { s, n: stems.filter(x => t.includes(x)).length }; }).filter(x => x.n >= Math.max(1, Math.ceil(stems.length * 0.6)) && (stems.length > 1 || x.n) && (!none || NONE.test(x.s.text))).sort((a, b) => b.n - a.n).map(x => x.s);
   return { claim: claimSpan, status: lines.length >= 2 ? 'same' : 'not-stated', lines };
 }
 const DESIGN = [['randomised trial', /\brandomi[sz]ed(?: controlled)? (?:trials?|stud(?:y|ies)|experiments?)\b/i, /\brandomi[sz]\w+|\brandomly (?:assigned|allocated)/i], ['survey', /\b(?:online )?survey\b/i, /\bsurvey\w*|\bquestionnaire/i], ['review of studies', /\b(?:review|meta-analysis) of (?:\d+ )?(?:studies|trials)\b/i, /\b(?:systematic review|meta-analy\w+|we (?:searched|reviewed))/i]];
@@ -338,6 +356,7 @@ export function length(claim, own, topic, rx) {
   if (/\b(?:within|after|in|in just|in only|in under)\s*$/i.test(claim.slice(0, q.a)) && !same.length && main.length) return { claim: at, status: 'not-stated', lines: main.filter(t => !rx || topic.some(k => terms(t.s.text).includes(k))).map(t => t.s) };
   const COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6 }, sums = main.filter(t => { const n = /\b(two|three|four|five|six|\d{1,2})(?: [a-z]+)?(?: ?[x×])? $/i.exec(t.s.text.slice(0, t.x.a)); return n && near(t.x.value * (COUNT[n[1].toLowerCase()] ?? +n[1]), q.value, 0.05); });
   if (!same.length && sums.length) return { claim: at, status: 'not-stated', lines: sums.map(t => t.s) };
+  if (!same.length && times.some(t => near(t.x.value, q.value, 0.1))) return { claim: at, status: 'not-stated', lines: times.filter(t => near(t.x.value, q.value, 0.1)).map(t => t.s) };
   if (!same.length && main.length) return { claim: at, status: 'different', lines: main.map(t => t.s), label: [...new Set(main.map(t => t.x.shown))].slice(0, 3).join(', '), rx: new RegExp(escapeText(main[0].x.shown), 'i'), time: true };
   return { claim: at, status: 'not-stated', lines: [] };
 }
@@ -364,15 +383,19 @@ export function where(claim, own, all) {
 const PART_WORDS = { half: 50, halves: 50, halved: 50, 'a third': 33.3, 'one third': 33.3, 'two thirds': 66.7, 'a quarter': 25, 'three quarters': 75 };
 const LOOSE = /\b(?:about|around|almost|nearly|roughly|over|more than|up to|some)\s*$/i;
 /** True for a cut-off such as "50% or more", and for "did not reduce it by more than 50%": the study did not find that number. */
-const limit = (text, m) => /^\s*\)?\s*(?:or (?:more|less|greater|higher|lower|fewer)|cut-?off|threshold)\b/i.test(text.slice(m.index + m[0].length)) || (/\b(?:more|less|greater|fewer|higher|lower) than\s*$|\bat least\s*$/i.test(text.slice(0, m.index)) && /\b(?:not|no|neither|nor|never|none)\b/i.test(text.slice(0, m.index)));
+const limit = (text, m) => /^\s*(?:CIs?\b|confidence|credible)/i.test(text.slice(m.index + m[0].length)) || /^[^.;]{0,40}\b(?:was|were|is|are) not (?:supported|confirmed|observed|found|reached)\b/i.test(text.slice(m.index + m[0].length)) || /^\s*\)?\s*(?:or (?:more|less|greater|higher|lower|fewer)|cut-?off|threshold)\b/i.test(text.slice(m.index + m[0].length)) || (/\b(?:more|less|greater|fewer|higher|lower) than\s*$|\bat least\s*$/i.test(text.slice(0, m.index)) && /\b(?:not|no|neither|nor|never|none)\b/i.test(text.slice(0, m.index)));
+const RISES = /\b(?:increas\w*|rise|rose|gain\w*|higher|greater|more|improvement)\b/i, DROPS = /\b(?:decreas\w*|reduc\w*|declin\w*|drop\w*|fell|lower\w*|less|fewer)\b/i;
+/** Which way a percentage goes: "an increase of 13%", "rose by 13%", "13% lower". Null when the words next to it do not say. */
+const turn = w => (RISES.test(w) ? 'up' : DROPS.test(w) ? 'down' : null), TURNS = new RegExp(`${RISES.source}|${DROPS.source}`, 'gi');
+const way = (text, a, b) => { const head = text.slice(0, a), by = /\bby(?: (?:about|around|nearly|almost|over|up to|a further))?\s*$/i.test(head), words = by ? head.split(/[.,;:]\s/).pop().slice(-90).match(TURNS) : null, noun = /(\w+) of(?: (?:about|around|nearly|almost|over|up to))?\s*$/i.exec(head)?.[1]; return turn(words?.at(-1) ?? '') ?? turn(noun ?? '') ?? turn(/^\s*(\w+)/.exec(text.slice(b))?.[1] ?? ''); };
 export function amount(claim, sentences) {
   const at = m => span(claim, m), stems = terms(claim), overlap = s => terms(s.text).filter(q => stems.includes(q)).length;
   const share = /(?<![\w.-])(\d+(?:\.\d+)?) ?(?:%|per ?cent)/i.exec(claim), words = /(?<!and a |and )\b(halves|halved|half|a third|one third|two thirds|a quarter|three quarters)\b(?! (?:an? )?(?:day|hour|year|time))/i.exec(claim), of = /\b(\d+) (?:out )?of (\d+)\b/i.exec(claim), one = /\bone in (two|three|four|five|six|eight|ten|\d+)\b/i.exec(claim);
   const times = /\b(twice|doubl(?:es?|ed)|tripl(?:es?|ed)|(two|three|four|five|six|ten|\d+(?:\.\d+)?) times)\b/i.exec(claim), gain = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten) (minutes?|hours?|points?|kg|kilos?|pounds?|cm|mmHg|words?|steps?)(?: (?:more|less|longer|extra|fewer|off|at the median))\b/i.exec(claim);
-  const percent = (m, value, tol) => { const near = sentences.flatMap(s => [...s.text.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*%/g)].filter(x => !limit(s.text, x)).map(x => ({ s, off: Math.abs(+x[1] - value), n: overlap(s) }))).filter(x => x.off <= tol && x.n >= (x.s.type === 'abstract' || x.s.type === 'results' ? 1 : 2)).sort((a, b) => a.off - b.off || b.n - a.n); const rest = near.length ? [] : sentences.filter(s => /\d\s*%/.test(s.text) && overlap(s) >= 2).sort((a, b) => overlap(b) - overlap(a)).slice(0, 6); return { claim: at(m), status: near.length ? 'same' : 'not-stated', lines: rest.length ? rest : near.filter(x => x.off - near[0].off < 1e-9).map(x => x.s) }; };
+  const percent = (m, value, tol) => { const goes = way(claim, m.index, m.index + m[0].length), hits = sentences.flatMap(s => [...s.text.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*(?:%|per ?cent\b)/gi)].filter(x => !limit(s.text, x)).map(x => ({ s, off: Math.abs(+x[1] - value), n: overlap(s), goes: way(s.text, x.index, x.index + x[0].length) }))).filter(x => x.off <= tol), near = hits.filter(x => !(goes && x.goes && goes !== x.goes) && (x.n >= (x.s.type === 'abstract' || x.s.type === 'results' ? 1 : 2) || (goes && goes === x.goes && x.s.type === 'abstract'))).sort((a, b) => a.off - b.off || b.n - a.n); const rest = near.length ? [] : sentences.filter(s => /\d\s*(?:%|per ?cent\b)/i.test(s.text) && overlap(s) >= 2).sort((a, b) => overlap(b) - overlap(a)).slice(0, 6); return { claim: at(m), status: near.length ? 'same' : 'not-stated', lines: rest.length ? rest : near.filter(x => x.off - near[0].off < 1e-9).map(x => x.s) }; };
   const ratio = (m, value, tol) => { const near = sentences.filter(s => /\b(?:odds|OR|RR|HR|hazard|relative risk|risk ratio|times (?:as|more|higher|greater))\b/.test(s.text) && [...s.text.matchAll(/(?<![\w.])(\d+\.\d+|\d+)(?![\w%])/g)].some(x => Math.abs(+x[1] - value) <= tol) && overlap(s) >= 1); return { claim: at(m), status: near.length ? 'same' : 'not-stated', lines: near }; };
   if (share) {
-    const value = +share[1], places = (share[1].split('.')[1] ?? '').length, exact = 0.5 * 10 ** -places + 1e-6, tol = LOOSE.test(claim.slice(0, share.index)) ? Math.max(exact, Math.min(1.5, value / 10)) : exact;
+    const value = +share[1], places = (share[1].split('.')[1] ?? '').length, exact = Math.min(0.5 * 10 ** -places, value * 0.2) + 1e-6, tol = LOOSE.test(claim.slice(0, share.index)) ? Math.max(exact, Math.min(1.5, value / 10)) : exact;
     if (/^\s*(?:higher|greater|increased|more|lower|less|reduced) (?:odds|risk|likel\w+|chance)/i.test(claim.slice(share.index + share[0].length)) || /\bodds\b/i.test(claim)) { const r = ratio(share, /lower|less|reduced/i.test(claim.slice(share.index)) ? 1 - value / 100 : 1 + value / 100, 0.0051); if (r.status === 'same') return r; }
     return percent(share, value, tol);
   }

@@ -20,9 +20,11 @@ export function bodyEnd(src) {
 }
 const PRIOR = /\bet al\b|\bprevious(?:ly)?\b|\bpreviously described\b|\b(?:have|has) (?:been )?(?:shown|reported|demonstrated|found|suggested|described|confirmed|established|indicated)\b|\b(?:studies|reports|authors|others|literature|review)\b|\breported (?:that|in|by)\b|\bfound in a\b|\baccording to\b|\bepidemiolog|\bestimated\b|\bworldwide\b|\bgenerally\b|\bin (?:19|20)\d\d, /i;
 const OWN = /\b(?:we|our|this study|present study|current study|this (?:paper|work|trial))\b|\b(?:were|was) (?:\w+ly )?(?:purchased|obtained|housed|recruited|enrolled|included|randomi[sz]ed|divided|assigned|treated|injected|administered|exposed|cultured|maintained|grown|incubated|collected|measured|assessed|performed|analy[sz]ed|sacrificed|killed|given|fed|contacted|followed|examined|seeded|transfected|kept|selected|excluded)\b|\bFig(?:ure|\.)? ?\d|\bTable \d|\(n ?= ?\d|\bP ?[<=]/i;
+/** "The authors used a trial" is the study itself when the text never says "we" and the sentence cites nobody. */
+const THIRD = /\b[Tt]he authors\b/g, CITED = /\bet al\b|\[\d|\((?:19|20)\d\d\)/;
 export function annotate(src) {
-  const end = bodyEnd(src), sents = splitSentences(src.slice(0, end));
-  sents.forEach((s, i) => { s.i = i; s.pos = s.a / src.length; s.own = OWN.test(s.text); s.prior = PRIOR.test(s.text) && !/\b(?:we|our|this study|present study)\b/i.test(s.text); s.table = (s.text.match(/\||\s-{3,}|\d\s+\d/g) || []).length > 4 || (s.text.match(/\d/g) || []).length > .18 * s.text.length && s.text.length > 80 || (s.text.match(/[a-z)][A-Z][a-z]{2}/g) || []).length > 4; s.weight = (s.own ? 2 : s.pos < .12 ? .4 : 1) * (s.prior ? .3 : 1) * (s.table ? .5 : 1); });
+  const end = bodyEnd(src), sents = splitSentences(src.slice(0, end)), third = !/\b(?:we|our)\b/i.test(src);
+  sents.forEach((s, i) => { s.i = i; s.pos = s.a / src.length; s.own = OWN.test(s.text); s.prior = PRIOR.test(third && !CITED.test(s.text) ? s.text.replace(THIRD, 'they') : s.text) && !/\b(?:we|our|this study|present study)\b/i.test(s.text); s.table = (s.text.match(/\||\s-{3,}|\d\s+\d/g) || []).length > 4 || (s.text.match(/\d/g) || []).length > .18 * s.text.length && s.text.length > 80 || (s.text.match(/[a-z)][A-Z][a-z]{2}/g) || []).length > 4; s.weight = (s.own ? 2 : s.pos < .12 ? .4 : 1) * (s.prior ? .3 : 1) * (s.table ? .5 : 1); });
   return sents;
 }
 // A quote around one match: the whole sentence, or an exact slice of it when the sentence is very long.

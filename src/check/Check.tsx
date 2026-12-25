@@ -89,7 +89,9 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
     const read = () => {
       const shared = new URLSearchParams(location.hash.slice(1)), c = shared.get('claim'), p = shared.get('paper');
       if (!c || !p) return;
-      setSource(p.slice(0, 200)); scrollTo({ top: 0 }); void start(c.slice(0, 300), p.slice(0, 200));
+      setSource(p.slice(0, 200)); scrollTo({ top: 0 });
+      // A phone waits for a press before it downloads the models.
+      if (matchMedia('(pointer: coarse)').matches) { setClaim(c.slice(0, 300)); setPaper(null); setResult(null); setPhase('idle'); } else void start(c.slice(0, 300), p.slice(0, 200));
     };
     read();
     addEventListener('hashchange', read);
@@ -192,7 +194,7 @@ function Notes({ notes, skipped, wrong, peer }: { notes: Note[]; skipped: string
           {n.kind === 'direction' && <><b>Check the direction.</b> Your claim says &ldquo;{n.words}&rdquo;. Compare it with this sentence: &ldquo;{n.quote}&rdquo;</>}
           {n.kind === 'unsure' && <><b>Not checked:</b> whether the effect goes the way &ldquo;{n.words}&rdquo; says.</>}
           {n.kind === 'cause' && <><b>Cause.</b> The claim says &ldquo;{n.words}&rdquo;. The paper describes itself as &ldquo;{n.quote}&rdquo;, which cannot show cause on its own.</>}
-          {n.kind === 'comparison' && <><b>Not checked:</b> the comparison &ldquo;{n.words}&rdquo;.</>}
+          {n.kind === 'comparison' && (n.quote ? <><b>Compared with:</b> the claim says &ldquo;{n.words}&rdquo;. The paper says &ldquo;{n.quote}&rdquo;.</> : <><b>Not checked:</b> the comparison &ldquo;{n.words}&rdquo;.</>)}
           {n.kind === 'review' && <><b>Review.</b> The paper says &ldquo;{n.quote}&rdquo;. It pools other studies, so conditions can vary between them.</>}
         </li>
       ))}

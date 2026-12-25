@@ -79,4 +79,5 @@ fs.mkdirSync('audit-report', { recursive: true }); fs.writeFileSync('audit-repor
 // The job fails when true findings are questioned too often. Everything else is a report to learn from.
 const [fine, total] = tally['own finding, no Different'] ?? [0, 0];
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${seen} random papers, seed ${first}\n\n| Test | Right |\n|---|---|\n${Object.entries(tally).map(([k, [a, n]]) => `| ${k} | ${a} of ${n} |`).join('\n')}\n`);
-process.exit(total >= 10 && fine / total < 0.85 ? 1 : 0);
+if (!seen) console.log('No paper was read. Is the app running at the address above?');
+process.exit(!seen || (total >= 10 && fine / total < 0.85) ? 1 : 0);

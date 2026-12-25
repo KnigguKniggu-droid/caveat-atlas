@@ -6,7 +6,7 @@ import { acidity, count, country, crowd, figure, kind, measured, trim, unseen, w
 import { findClosest } from './closest.mjs';
 import CLOSEST from './closest.weights.json' with { type: 'json' };
 import { route, schedule } from './dosing.mjs';
-import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll, illness } from './reader.mjs';
+import { doses, narrowed, agent, amount, clause, design, length, exposure, notes, outcome, parse, people, phrase, where as place, word, reported, saysAll, changed, measuredAs, illness } from './reader.mjs';
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const YOU = /\b(?:(?:cells|neurons|bacteria) in your \w+|[Yy]our (?:eyes|brain|heart|body|gut|skin|bones|muscles|lungs|teeth|liver|joints|blood|life|risk|memory|grades)|[Yy]ou)\b/;
@@ -72,7 +72,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   }
   parts.push(...group.found);
   // A dish is not a patient: the claim names people, the study names no participants and calls itself in vitro.
-  const dish = !group.lines.length && SOMEONE.test(claim) && !/\bcells?\b/i.test(claim) && at.filter(s => s.type === 'abstract' && /\bin vitro\b|\bcell culture\b|\bcell lines?\b/i.test(s.text));
+  const dish = !group.lines.length && SOMEONE.test(claim) && !/\b(?:cells?|embryos?|zygotes?|oocytes?|sperm|tissues?|organoids?)\b/i.test(claim) && at.filter(s => s.type === 'abstract' && /\bin vitro\b|\bcell culture\b|\bcell lines?\b/i.test(s.text));
   if (dish?.length && !parts.some(p => p.status !== 'not-stated')) { const put = claimSpan(claim, '', L.HUMAN); if (put) { parts.length = 0; parts.push({ claim: put, status: 'different', lines: dish, label: 'cells in a dish' }); } }
   const size = (old.setting.details ?? []).find(d => /^sample size/.test(d.why) && d.claim);
   if (size) { const spot = located(at, size.quote), put = claimSpan(claim, size.claim); if (put) parts.push({ claim: put, status: size.status === 'not_stated' ? 'not-stated' : size.status, lines: spot ? [spot.s] : [], label: size.paper, count: true, pick: r => [r.setting.details[old.setting.details.indexOf(size)].quote] }); }
@@ -127,7 +127,8 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   let what = outcome(read, own, all);
   const exact = kind(claim, 'measure', own, all); if (exact) what = exact;
   what ??= measured(claim, own);
-  if (!what) { const told = await tell('What outcome changed?'); if (told) what = phrase(told, own); }
+  const put = (!what || what.status === 'not-stated') && changed(claim), sure = put && measuredAs(put, own); if (sure) what = sure;
+  if (!what) { const told = put || await tell('What outcome changed?'); if (told) what = phrase(told, own); }
   const measure = row('measure', what);
   if (await shown(what)) {
     if (what.status === 'different') { measure.paper = await ask('What was measured or recorded?', what.lines, t => what.rx.test(t)) ?? await closest('what the study measured', what.lines); measure.why = `The claim says ${what.claim.text}. We found no test of that in the study's own methods or results.`; }
@@ -139,6 +140,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
   const numbers = at.filter(s => !s.prior).concat(tableLines(sections)), sum = result(amount(rest, numbers), figure(claim, numbers)), value = row('value', sum);
   // A number keeps its own row. The method keeps the words around it.
   if (method.claim && value.claim && !did?.sure) method.claim = trim(method.claim, value.claim);
+  if (measure.claim && value.claim && !what?.rx) measure.claim = trim(measure.claim, value.claim);
   if (await shown(sum)) value.paper = await closest(claim, sum.lines);
   step();
 
