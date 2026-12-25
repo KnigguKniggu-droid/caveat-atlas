@@ -152,6 +152,7 @@ textarea.words:disabled { opacity: 1; border-color: transparent; -webkit-text-fi
 .about.accuracy table + p { margin-top: 14px; }
 .accuracy th:first-child { text-wrap: pretty; }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 48px; }
+.trio.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .about .trio p { margin: 0; }
 .trio b { display: block; margin-bottom: 4px; font-size: 18px; }
 .accuracy caption { text-align: left; font-weight: 700; font-size: 20px; padding-bottom: 8px; }
@@ -206,7 +207,7 @@ textarea.words:disabled { opacity: 1; border-color: transparent; -webkit-text-fi
   .paper h2 { font-size: 25px; }
   .compare, .about { padding-inline: 20px; }
   .run .go { flex: 1 1 100%; }
-  .columns, .counts, .trio { grid-template-columns: minmax(0, 1fr); }
+  .columns, .counts, .trio, .trio.four { grid-template-columns: minmax(0, 1fr); }
   .compare table, .compare tbody, .compare tr, .compare caption { display: block; }
   .compare thead { display: none; }
   .compare tr { padding: 18px 0; border-top: 2px solid var(--ink); }

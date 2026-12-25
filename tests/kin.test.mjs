@@ -34,3 +34,17 @@ test('a describing word that the study never uses leaves the group open', () => 
   assert.equal(illness('Games help novice nurses', own)?.text, 'novice nurses');
   assert.equal(illness('Eating within eight hours lowered fat mass in trained men', own), null);
 });
+test('women are not proved by a sentence about men', async () => {
+  const { people } = await import('../engine/reader.mjs');
+  const own = lines('methods', 'In other trials, 12 middle-aged men completed ten weeks.', 'Twenty-five postmenopausal women with prediabetes took part.');
+  const { found } = people('NMN improved insulin sensitivity in postmenopausal women', own);
+  assert.ok(found.length); for (const f of found) for (const s of f.lines) assert.match(s.text, /women/);
+});
+test("adolescent mice are not adolescents, and the paper's own sentence is never questioned", async () => {
+  const { people, towards } = await import('../engine/reader.mjs');
+  const own = lines('methods', 'Forty adolescents with autism took part in the training.');
+  assert.ok(people('Training supported adolescent mice with autism', own).found.every(f => f.status !== 'same'));
+  assert.ok(people('Training supported adolescents with autism', own).found.some(f => f.status === 'same'));
+  const said = 'O3 trends are complex with a small overall increase by 2030 and a decrease by 2040.';
+  assert.equal(towards(said, lines('abstract', said)), null);
+});

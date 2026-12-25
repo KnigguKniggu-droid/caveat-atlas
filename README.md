@@ -134,6 +134,18 @@ We also tested a stock AI model that labels a claim as supported or contradicted
 
 This test is easier than real claims, because each claim uses the paper's own words. Its first run caught 0 of 6 reversed claims, so we wrote a rule for them. Run it yourself: `npm run fresh`.
 
+**The direction model.** We trained a small linear model (250 KB) to read whether a sentence says that an outcome went up, went down or did not change. It learned from labels that medical doctors gave to trial reports ([Evidence Inference 2.0](https://github.com/jayded/evidence-inference)). On 1,908 test passages that it never saw:
+
+| | Our old rules | The model |
+| --- | --- | --- |
+| Direction stated, and right | 317 of 395 | 443 of 489 |
+| Correct claims questioned by mistake | 42 of 1,137 | 32 of 1,137 |
+| Opposite claims caught | 317 of 1,137 | 443 of 1,137 |
+
+In the app the model must also find the right passage in the whole article. There its warnings were right 252 of 297 times, and the old rules were right 297 of 372 times. The model caught fewer opposite claims there (252 of 706, the rules 297 of 706) and questioned fewer correct claims (45 of 706, the rules 75 of 706). We changed small parts of the rules around the model after this test. A warning only asks you to read a sentence. It never changes a status.
+
+**The sentence finder.** Two very small linear models choose which sentence to show when a condition stays "Not confirmed". We fitted them on our own 22 practice papers. They never set a status.
+
 **The figure model.** We trained a small image model (MobileNetV4, 5 MB) to name ten kinds of figure. On 656 panels from 263 papers that it never saw, it named 384 and was right 365 times. It said "not sure" for the rest. We hid scatter plots after this test, because that name was right only 26 of 33 times, so 365 of 384 is slightly optimistic. An AI assistant labelled the panels.
 
 ## Limits
@@ -153,7 +165,10 @@ For SLAY HACKS we wrote a new app: the live check, the condition engine, the pap
 
 ## AI tools we used
 
-Claude Code, with Claude Opus 5.6, wrote much of the code and the tests under our direction.
+- **Claude Code**, with Claude Opus 5.6, wrote much of the code and the tests under our direction.
+- **Google AI Mode** reviewed our plans and suggested features. The BibTeX reader and the bookmark came from its list.
+- **ElevenLabs** made the voice, the music and the sound effects of our demo video.
+- **Adaption** processed 1,200 made-up training rows for us. It changed the answer in 340 of them, so nothing from it is in this app.
 
 ## Credits and licences
 
@@ -163,6 +178,8 @@ Claude Code, with Claude Opus 5.6, wrote much of the code and the tests under ou
 | --- | --- | --- | --- |
 | [ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) by cross-encoder | Finds sentences | Apache-2.0. Trained on MS MARCO, which Microsoft offers for non-commercial research | [Xenova](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2) |
 | [tinyroberta-squad2](https://huggingface.co/deepset/tinyroberta-squad2) by deepset | Picks exact words | CC BY 4.0. Trained on SQuAD 2.0 | [onnx-community](https://huggingface.co/onnx-community/tinyroberta-squad2-ONNX) |
+
+The direction model learned from Evidence Inference 2.0: MIT License, Copyright (c) 2019 Eric Lehman, Jay DeYoung, Regina Barzilay, Byron C. Wallace. We ship numbers only, no article text.
 
 The figure model started from MobileNetV4-small (timm weights, Apache-2.0). We trained it on figure panels from 872 open-access papers with a CC BY or CC0 licence. `public/trained/figure-kind-papers.json` lists every paper.
 

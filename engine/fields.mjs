@@ -133,7 +133,7 @@ export function unseen(text, all) {
 export function trim(span, inner) {
   if (!span || !inner || inner.start < span.start || inner.end > span.end) return span;
   const head = span.text.slice(0, inner.start - span.start).replace(/\s+(?:of|at|in|to|up|with|under|for|from|by|the|a|an|about|around|over|until|between|during|and|than)(?=\s|$)(?:\s+(?:of|at|in|to|up|the|a|an|about))*\s*$/i, '').trimEnd(); let tail = span.text.slice(inner.end - span.start), lead = 0;
-  tail = tail.replace(/^[\s,;:]+/, ''); lead = span.end - inner.end - tail.length;
+  tail = tail.replace(/^(?:-(?:long|old)\b)?[\s,;:]+/, ''); lead = span.end - inner.end - tail.length;
   if (terms(head).length >= terms(tail).length && terms(head).length) return { start: span.start, end: span.start + head.length, text: head };
   return terms(tail).length ? { start: inner.end + lead, end: span.end, text: tail } : span;
 }

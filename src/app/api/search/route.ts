@@ -12,7 +12,7 @@ const fail = (status: number, code: string, message: string) => Response.json({ 
 
 /** Crossref holds the title and the DOI of nearly every journal article. It answers "which DOI has this title", nothing more. */
 async function titles(title: string) {
-  const query = new URLSearchParams({ rows: '5', select: 'DOI,title', 'query.bibliographic': title });
+  const query = new URLSearchParams({ rows: '20', select: 'DOI,title', 'query.bibliographic': title });
   const answer = await fetch(`https://api.crossref.org/works?${query}`, { headers: { 'User-Agent': 'caveat-atlas/1.0' }, signal: AbortSignal.timeout(8_000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const items: { DOI?: string; title?: string[] }[] = Array.isArray(answer?.message?.items) ? answer.message.items : [];
   return items.flatMap(x => (typeof x.DOI === 'string' && typeof x.title?.[0] === 'string' ? [{ title: x.title[0].replace(/<[^>]+>/g, ''), doi: x.DOI }] : []));

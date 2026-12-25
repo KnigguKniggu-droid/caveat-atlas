@@ -13,12 +13,15 @@ type Reply =
 const plain = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Looks up a pasted title. Only an equal title counts, so the reader never gets a similar paper by mistake. */
 async function byTitle(title: string, signal?: AbortSignal): Promise<string> {
-  const want = plain(title), ask = async (body: object) => {
+  const want = plain(title), longer: { title: string; doi?: string | null; pmcid?: string | null }[] = [], ask = async (body: object) => {
     const response = await fetch('/api/search', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }).catch(error => { if (signal?.aborted) throw error; return null; });
     const found = await response?.json().catch(() => null) as { candidates?: { title: string; doi?: string | null; pmcid?: string | null }[] } | null;
-    return found?.candidates?.find(c => { const t = plain(c.title); return t === want || (want.length > 40 && t.startsWith(want)); });
+    longer.push(...found?.candidates?.filter(c => want.length > 40 && plain(c.title).startsWith(want + ' ')) ?? []);
+    return found?.candidates?.find(c => plain(c.title) === want);
   };
   const hit = await ask({ title: title.trim() }) ?? await ask({ claim: title.trim() });
+  const near = longer.find(c => c.doi || c.pmcid);
+  if (!hit?.doi && !hit?.pmcid && near) throw new Error(`We found a longer title: \u201c${near.title}\u201d. If that is your paper, paste ${near.doi ?? near.pmcid}.`);
   if (!hit?.doi && !hit?.pmcid) throw new Error('We found no paper with exactly this title. Paste its DOI, or at least two sentences of its text.');
   return hit.doi ?? hit.pmcid!;
 }
