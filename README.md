@@ -124,17 +124,20 @@ Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 o
 
 We also tested a stock AI model that labels a claim as supported or contradicted. On 340 public SciFact pairs it was right 215 times. When it said "contradicts", it was right 37 of 69 times. That is why this app never decides that a paper contradicts a claim.
 
-**Random new papers.** A GitHub job, scheduled for every day, picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. On December 25, 2026 it read 60 papers ([run](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51824328393)):
+**Random new papers.** A GitHub job, scheduled for every day, picks random open-access papers from 50 fields. Nobody chooses them. Each paper's own finding is the answer key: we check it as it is, then we change one thing. On December 25, 2026 it read 60 papers ([run](https://github.com/KnigguKniggu-droid/caveat-atlas/actions/runs/51833274529)):
 
 | Test | Right |
 | --- | --- |
 | The paper's own finding is not called Different | 60 of 60 |
 | The paper's own finding is not called backwards | 60 of 60 |
-| The direction is reversed, and the app warns | 10 of 11 |
-| The people or animals are swapped, and the app does not say Same | 12 of 12 |
-| The claim goes to the wrong paper, and at most one condition says Same | 58 of 59 |
+| The direction is reversed, and the app warns | 11 of 13 |
+| The finding is denied, and the app warns | 5 of 6 |
+| The people or animals are swapped, and the app does not say Same | 6 of 6 |
+| The claim goes to the wrong paper, and at most one condition says Same | 57 of 57 |
 
 This test is easier than real claims, because each claim uses the paper's own words. Its first run caught 0 of 6 reversed claims, so we wrote a rule for them. Run it yourself while the app is running: `npm run fresh -- 10 1 http://localhost:3000`.
+
+**Real sentences from Wikipedia.** Real claims are harder. We took 60 sentences from 54 Wikipedia articles, each with one cited paper in open full text, and checked them on the live site. Code picked the sentences, not a person. The app marked 72 conditions Same, 3 Different and 52 Not confirmed. Two AI readers judged all 3 Different marks and the one direction warning, and all 4 were wrong. In one case the app read "ill informed" as an illness. In two cases the paper was a review without results of its own. One reader also judged 40 of the Same marks: 35 fit the paper, 4 did not and 1 was unclear. No person has checked these verdicts.
 
 **The direction model.** We trained a small linear model (250 KB) to read whether a sentence says that an outcome went up, went down or did not change. It learned from labels that medical doctors gave to trial reports ([Evidence Inference 2.0](https://github.com/jayded/evidence-inference)). On 1,908 test passages that it never saw:
 

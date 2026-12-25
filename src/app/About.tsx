@@ -1,18 +1,5 @@
-// Sealed test C: 42 claims on 14 open-access papers, run once on the engine at tag engine-freeze. Columns: right and said for Different, right and said for Same, real differences found and present.
-const TEST: [string, number, number, number, number, number, number][] = [
-  ['Who or what', 7, 7, 20, 21, 7, 13],
-  ['Method', 0, 1, 13, 18, 0, 10],
-  ['Setting', 3, 3, 11, 16, 3, 8],
-  ['Measure', 2, 2, 17, 20, 2, 8],
-  ['Value', 0, 0, 5, 5, 0, 8],
-];
-// A GitHub job, .github/workflows/upkeep.yml, run 51824328393.
-const DAILY: [string, number, number][] = [
-  ['The paper’s own finding is not called Different', 60, 60],
-  ['A reversed finding gets a warning', 10, 11],
-  ['Swapped people or animals are not called Same', 12, 12],
-  ['The wrong paper matches at most one condition', 58, 59],
-];
+import { DAILY, SEALED, TEST, WIKIPEDIA } from './numbers';
+
 const of = (a: number, b: number) => (b ? `${a} of ${b}` : 'never said');
 
 export function About() {
@@ -31,13 +18,13 @@ export function About() {
       <section className="about accuracy" id="accuracy" aria-labelledby="accuracy-title">
         <h2 id="accuracy-title">How often is it right?</h2>
         <div className="counts">
-          <p><b>12 of 13</b> times it said Different, it was right.</p>
-          <p><b>66 of 80</b> times it said Same, it was right.</p>
-          <p><b>12 of 47</b> real differences were found. It misses most of them, so no red does not mean no problem.</p>
+          <p><b>{of(...SEALED.different)}</b> times it said Different, it was right.</p>
+          <p><b>{of(...SEALED.same)}</b> times it said Same, it was right.</p>
+          <p><b>{of(...SEALED.found)}</b> real differences were found. It misses most of them, so no red does not mean no problem.</p>
         </div>
         <div className="columns">
           <div>
-            <p>We froze the engine, then ran it once on 42 new claims about 14 open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
+            <p>We froze the engine, then ran it once on {SEALED.claims} new claims about {SEALED.papers} open-access papers. An AI assistant wrote the test claims and the answers. No outside expert has reviewed them, and real claims can be harder than ours.</p>
             <p>Earlier versions ran once on two other sets. They were right 5 of 8 and then 7 of 8 times for Different, and 70 of 82 and then 83 of 90 times for Same. The new set has more changed details in each claim, so it is harder.</p>
             <h3>Two mistakes it still makes</h3>
             <p>Claim: leafy parts of Paris were cooler &ldquo;during the 2022 heatwaves&rdquo;. It says Same for the setting, because the year fits. The study was in London.</p>
@@ -50,11 +37,12 @@ export function About() {
               <tbody>{TEST.map(([name, a, b, c, d, e, f]) => <tr key={name}><th scope="row">{name}</th><td>{of(a, b)}</td><td>{of(c, d)}</td><td>{of(e, f)}</td></tr>)}</tbody>
             </table>
             <table>
-              <caption>60 random new papers, one change at a time</caption>
+              <caption>{DAILY.papers} random new papers, one change at a time</caption>
               <thead><tr><th scope="col">Test on December 25, 2026</th><th scope="col">Passed</th></tr></thead>
-              <tbody>{DAILY.map(([name, right, all]) => <tr key={name}><th scope="row">{name}</th><td>{right} of {all}</td></tr>)}</tbody>
+              <tbody>{DAILY.rows.map(([name, right, all]) => <tr key={name}><th scope="row">{name}</th><td>{right} of {all}</td></tr>)}</tbody>
             </table>
             <p>A <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">GitHub job</a> repeats this every day with papers that nobody picks. Each paper&rsquo;s own finding is the answer key, so these claims are easier than real ones.</p>
+            <p><b>Real sentences are harder.</b> We checked {WIKIPEDIA.sentences} sentences from {WIKIPEDIA.articles} Wikipedia articles against the paper each one cites. The app said Different {WIKIPEDIA.different} times, and two AI readers judged all {WIKIPEDIA.different} wrong. For example, it read &ldquo;ill informed&rdquo; as an illness. One reader also judged {WIKIPEDIA.sameRead} of its Same marks: {WIKIPEDIA.sameRight} fit the paper. Always read the quote.</p>
           </div>
         </div>
         <h3 className="wide">Models we tested</h3>
