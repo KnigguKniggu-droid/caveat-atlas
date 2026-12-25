@@ -87,7 +87,7 @@ export async function check({ claim, sections }, models, onProgress = () => {}) 
     const lines = [...lead.lines].sort((a, b) => weigh(b) - weigh(a));
     population.paper = await ask(lead.ai ? 'What system was tested?' : 'Who or what took part in the study?', lines, fits) ?? cite(lines[0]);
     if (lead.status === 'different') population.why = lead.count ? `The claim says ${lead.claim.text}. The paper reports ${lead.label}.` : `The claim says ${lead.claim.text}. The study's own participants were ${lead.label}.`;
-    if (lead.status === 'different' && !lead.kinds && !lead.count) population.why = `The claim says ${lead.claim.text}. The study used ${lead.label}.`;
+    if (lead.status === 'different' && !lead.kinds && !lead.count) population.why = `The claim says ${lead.claim.text}. The study used ${lead.label.replace(/^mouse$/i, 'mice').replace(/^(?:rat|rabbit|pig|dog|cat|monkey|hamster)$/i, '$&s')}.`;
   }
   step();
 

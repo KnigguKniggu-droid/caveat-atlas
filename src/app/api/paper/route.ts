@@ -135,6 +135,9 @@ function sentences(paragraph: string): string[] {
 
 function sectionType(heading: string, hint = ''): Section['type'] {
   const text = (hint + ' ' + heading).toLowerCase();
+  // Notes at the end such as "Supplementary material" are not the methods. "Evidence before this study" and "Related work" are about other studies.
+  if (/supplement(?:ary|al)|supporting information/.test(text)) return 'other';
+  if (/evidence before this|^[\s\d.]*(?:literature review|(?:related|previous|prior) (?:works?|research|studies)|theoretical (?:background|framework))\b/.test(text)) return 'intro';
   if (/abstract|summary/.test(text)) return 'abstract';
   if (/method|material|procedure|experimental|participants|patients|subjects|protocol|data collection|study design|statistical/.test(text)) return 'methods';
   if (/result|finding/.test(text)) return 'results';
@@ -226,7 +229,7 @@ const SUPERSCRIPT: Record<string, string> = {
   '8': '\u2078', '9': '\u2079', '+': '\u207a', '-': '\u207b', '\u2212': '\u207b', '\u2013': '\u207b', 'n': '\u207f',
 };
 const BLOCKS = new Set(['p', 'title', 'list', 'list-item', 'break', 'disp-formula', 'td', 'th', 'tr', 'def-item', 'label']);
-const SKIP = new Set(['tex-math', 'object-id', 'graphic', 'media', 'supplementary-material', 'fn', 'table-wrap', 'fig', 'fig-group', 'table-wrap-group', 'ref-list', 'alt-text', 'permissions', 'attrib']);
+const SKIP = new Set(['tex-math', 'object-id', 'graphic', 'media', 'supplementary-material', 'fn', 'table-wrap', 'fig', 'fig-group', 'table-wrap-group', 'ref-list', 'alt-text', 'permissions', 'attrib', 'boxed-text']);
 
 /** Keeps exponents readable (10⁻³, not 10-3) and drops superscript citation numbers, which look like values. */
 function plain(node: Node | string, keepSkipped = false): string {
@@ -265,14 +268,18 @@ function walk(node: Node, path: string[], type: Section['type'], blocks: Block[]
   const here = title ? [...path, title] : path;
   const heading = here.join(' > ');
   const own = title || node.attrs['sec-type'] ? sectionType(title, node.attrs['sec-type']) : type;
-  const kindOf = type === 'abstract' ? 'abstract' : own === 'other' ? type : own;
+  // A part of the introduction, methods or discussion stays there: "Comparison of methods" in a discussion is about other studies.
+  const stays = type === 'abstract' || type === 'intro' || (type === 'discussion' && own !== 'conclusion') || (type === 'methods' && !/^[\d.\s]*(?:results?|discussion)\b/i.test(title)) || (type === 'results' && (own === 'abstract' || own === 'intro'));
+  const kindOf = own === 'other' || stays ? type : own;
   const prose: Block = { heading, type: kindOf, kind: 'prose', paragraphs: [] };
   blocks.push(prose);
   const floats: Block[] = [];
   for (const child of kids(node)) {
     if (child.name === 'title' || child.name === 'label' || child.name === 'ref-list') continue;
     if (child.name === 'sec' || child.name === 'boxed-text') { walk(child, here, kindOf, blocks); continue; }
-    const wraps = child.name === 'fig' || child.name === 'table-wrap' ? [child] : [...all(child, 'table-wrap'), ...all(child, 'fig')];
+    const boxes = all(child, 'boxed-text'), inBox = boxes.flatMap((box) => [...all(box, 'table-wrap'), ...all(box, 'fig')]);
+    for (const box of boxes) walk(box, here, kindOf, blocks); // a box inside a paragraph keeps its own headings
+    const wraps = child.name === 'fig' || child.name === 'table-wrap' ? [child] : [...all(child, 'table-wrap'), ...all(child, 'fig')].filter((wrap) => !inBox.includes(wrap));
     for (const wrap of wraps) { const block = floatBlock(wrap, heading, kindOf); if (block) floats.push(block); }
     if (child.name === 'fig' || child.name === 'table-wrap' || child.name === 'fig-group' || child.name === 'table-wrap-group') continue;
     const text = squash(plain(child));
