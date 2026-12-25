@@ -23,3 +23,8 @@ test('only a paper with no match and three open conditions looks like the wrong 
   assert.equal(unrelated(rows('different', 'not-stated', 'not-stated', 'same')), false);
   assert.equal(unrelated(rows('different', 'not-stated', 'not-in-claim')), false);
 });
+test('one matching word out of many does not look like a checked claim', () => {
+  assert.equal(headline(rows('same'), 'full-text', 4), 'We could read only one part of this claim: 1 same');
+  assert.equal(headline(rows('same'), 'full-text', 1), '1 same');
+  assert.equal(headline(rows('same', 'different'), 'full-text', 6), '1 differs, 1 same');
+});

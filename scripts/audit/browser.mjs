@@ -187,7 +187,15 @@ export async function browserChecks({ base, check, shots, liveMs }) {
         const s = await look();
         return [/^(paper|models|check)$/.test(s.phase) && `still running after Stop: "${s.state}"`, sent() > before && 'Stop sent the paper request again', s.phase === 'error' && `shows an error: ${s.state}`];
       }
-      return ['four runs ended before Stop could be pressed'];
+      // Every run was faster than the test. Hold the paper request open, so that there is something to stop.
+      await tab.ev(() => { const real = window.fetch; window.__fetch = real; window.fetch = (u, o) => (/\/api\/paper/.test(String(u?.url ?? u)) ? new Promise((_, no) => o?.signal?.addEventListener('abort', () => no(o.signal.reason))) : real(u, o)); });
+      try {
+        await put(tab, '#paper', '10.1371/journal.pone.0115069'); await press('.go');
+        if (!await busy()) return ['a run that waits for the paper does not show as busy'];
+        await press('=^stop$'); await sleep(900);
+        const s = await look();
+        return [/^(paper|models|check)$/.test(s.phase) && `still running after Stop: "${s.state}"`, s.phase === 'error' && `shows an error: ${s.state}`];
+      } finally { await tab.ev(() => { window.fetch = window.__fetch; }); await pick(0); }
     });
     await settled(liveMs);
 

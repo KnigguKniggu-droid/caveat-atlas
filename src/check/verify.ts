@@ -20,10 +20,12 @@ export function verify(result: Result, claim: string, paper: Paper): Result {
 const count = (rows: Row[], status: Row['status']) => rows.filter(r => r.status === status).length;
 
 /** Always gives every count, so an unread condition cannot hide behind a good one. */
-export function headline(rows: Row[], coverage: Paper['coverage']) {
+export function headline(rows: Row[], coverage: Paper['coverage'], unread = 0) {
   const different = count(rows, 'different'), same = count(rows, 'same'), missing = count(rows, 'not-stated'), named = different + same + missing;
   if (!named) return 'We could not read a condition in this claim';
   const parts = [different && `${different} ${different > 1 ? 'differ' : 'differs'}`, same && `${same} same`, missing && `${missing} not confirmed`].filter(Boolean).join(', ');
+  // One matching word must not look like a checked claim.
+  if (named === 1 && unread > 2) return `We could read only one part of this claim: ${parts}${coverage === 'abstract' ? ' (abstract only)' : ''}`;
   return `${parts}${coverage === 'abstract' ? ' (abstract only)' : ''}`;
 }
 

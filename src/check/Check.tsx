@@ -119,7 +119,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
     try { const x = await example(slug); if (mine === run.current) show(x); } catch (error) { if (mine === run.current) { setMessage((error as Error).message); setPhase('error'); } }
   };
   const clear = () => { setResult(null); setMessage(''); if (!busy) setPhase('idle'); };
-  const edit = () => { setEditing(true); requestAnimationFrame(() => { const f = field.current; f?.focus(); f?.setSelectionRange(f.value.length, f.value.length); }); };
+  const edit = () => { setEditing(true); requestAnimationFrame(() => { const f = field.current; f?.focus(); f?.select(); }); }; // typing replaces the old claim, a click keeps it
   // Browsers without field-sizing keep the box at one line, so grow it by hand.
   useLayoutEffect(() => { const f = field.current; if (!f || CSS.supports('field-sizing', 'content')) return; f.style.height = 'auto'; f.style.height = `${f.scrollHeight}px`; }, [claim, editing, result]);
 
@@ -145,7 +145,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
         )}
         <form className="source" onSubmit={e => { e.preventDefault(); void start(claim, source); }}>
           <label htmlFor="paper">Paper</label>
-          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, link, title or pasted text"
+          <textarea id="paper" rows={1} value={source} disabled={busy} autoComplete="off" spellCheck={false} placeholder="DOI, link, title or pasted text" onFocus={e => { const box = e.target; requestAnimationFrame(() => box.select()); }}
             onChange={e => { setSource(e.target.value); setPaper(null); setActive(null); clear(); }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void start(claim, source); } }} />
           {busy ? <button key="stop" type="button" className="go" onClick={stop}>Stop</button> : <button key="run" ref={go} type="submit" className="go">{result && origin.kind === 'saved' ? 'Run it live' : 'Check conditions'}</button>}
@@ -168,7 +168,7 @@ export function Check({ onClaim, onPaper }: { onClaim: (claim: string) => void; 
 
       <section className="ledger" aria-label="Study conditions">
         <div className="verdict">
-          <h2 ref={band} tabIndex={-1}>{result && paper?.retracted && <strong>Retracted paper. </strong>}{backwards && !foreign(claim) && <strong>Check the direction. </strong>}{result && paper ? (foreign(claim) ? 'This check reads English claims only' : headline(rows, paper.coverage)) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
+          <h2 ref={band} tabIndex={-1}>{result && paper?.retracted && <strong>Retracted paper. </strong>}{backwards && !foreign(claim) && <strong>Check the direction. </strong>}{result && paper ? (foreign(claim) ? 'This check reads English claims only' : headline(rows, paper.coverage, unread(claim, rows, result.notes.map(n => n.words)).length)) : phase === 'paper' ? 'Opening the paper' : busy ? 'Reading the paper' : 'Five conditions, each with its proof'}</h2>
           {note && paper && <p className="note">{note}</p>}
           {!note && backwards && <p className="note">Your claim says &ldquo;{backwards.words}&rdquo;. A sentence in the paper may point the other way. Read it below.</p>}
           {!note && !backwards && rows.some(r => r.status === 'same') && <p className="note">No red does not mean no problem. The check misses many real differences, so read the quotes.</p>}

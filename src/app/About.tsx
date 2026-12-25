@@ -41,7 +41,7 @@ export function About() {
               <thead><tr><th scope="col">Test on December 25, 2026</th><th scope="col">Passed</th></tr></thead>
               <tbody>{DAILY.rows.map(([name, right, all]) => <tr key={name}><th scope="row">{name}</th><td>{right} of {all}</td></tr>)}</tbody>
             </table>
-            <p>A <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">GitHub job</a> repeats this every day with papers that nobody picks. Each paper&rsquo;s own finding is the answer key, so these claims are easier than real ones.</p>
+            <p>A <a href="https://github.com/KnigguKniggu-droid/caveat-atlas/actions/workflows/upkeep.yml">GitHub job</a> is scheduled every day, with papers that nobody picks. Each paper&rsquo;s own finding is the answer key, so these claims are easier than real ones.</p>
             <p><b>Real sentences are harder.</b> We checked {WIKIPEDIA.sentences} sentences from {WIKIPEDIA.articles} Wikipedia articles against the paper each one cites. The app said Different {WIKIPEDIA.different} times, and two AI readers judged all {WIKIPEDIA.different} wrong. For example, it read &ldquo;ill informed&rdquo; as an illness. One reader also judged {WIKIPEDIA.sameRead} of its Same marks: {WIKIPEDIA.sameRight} fit the paper. Always read the quote.</p>
           </div>
         </div>
