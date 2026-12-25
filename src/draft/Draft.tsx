@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { headline } from '@/check/verify';
+import { Bookmark } from './Bookmark';
 import first from './first-draft.json';
 import { parseDraft, type Sentence } from './parse';
 import { MOST, runDraft, withNotes, type Pair } from './run';
@@ -20,7 +21,7 @@ export function Draft() {
 
   const run = async () => {
     const list = parseDraft(text), cited = list.reduce((n, s) => n + s.ids.length, 0), mine = (abort.current = new AbortController());
-    if (!cited) return setMessage('We found no DOI or PMC number. Put one after each claim, or paste your reference list under the paragraph.');
+    if (!cited) return setMessage('We found no cited paper. Put a DOI after each claim, or paste your reference list or BibTeX under the paragraph.');
     setBusy(true); setCopied(false); setMessage('Opening the papers');
     try {
       const t0 = performance.now(), pairs = await runDraft(list, pairs => { setResult({ text, pairs }); setMessage(`Checked ${pairs.filter(p => p.state === 'done' || p.state === 'failed').length} of ${pairs.length}`); }, mine.signal);
@@ -34,7 +35,7 @@ export function Draft() {
   return (
     <section className={css.section} id="draft" aria-labelledby="draft-title">
       <h2 id="draft-title">Check a whole draft</h2>
-      <p className={css.lead}>Paste a paragraph with its DOIs, or with its reference list underneath. We check each cited sentence against its own paper.</p>
+      <p className={css.lead}>Paste a paragraph with its DOIs, or with its reference list or BibTeX underneath. We check each cited sentence against its own paper.</p>
       {result ? <p className={css.text}>{sentences.map((s, i) => <span key={s.start}>{(result.text.slice(i ? sentences[i - 1].end : 0, s.start))}<Marked text={result.text} sentence={s} pairs={pairs.filter(p => p.sentence === i)} /></span>)}</p>
         : <label className={css.edit}><span>Your draft</span><textarea value={text} onChange={e => setText(e.target.value)} rows={8} spellCheck={false} /></label>}
       <div className={css.run}>
@@ -43,13 +44,14 @@ export function Draft() {
           : <button key="run" type="button" className="go" onClick={() => void run()} disabled={text.trim().length < 20}>Check every citation</button>}
         {finished && flagged.length > 0 && !busy && <button type="button" className={css.plain} onClick={() => void navigator.clipboard.writeText(withNotes(result!.text, sentences, pairs)).then(() => setCopied(true), () => setMessage('Your browser blocked copying.'))}>{copied ? 'Copied' : 'Copy the draft with notes'}</button>}
         {!result && <button type="button" className={css.plain} onClick={() => { setText(SAVED.text); setMessage(''); }}>Use our example</button>}
-        <p role="status">{message || (result?.saved ? `Saved output from our engine, run on ${result.saved}.` : 'Your draft stays on this device. Our server gets only the DOIs.')}</p>
+        <p role="status">{message || (result?.saved ? `Saved output from our engine, run on ${result.saved}.` : 'Your draft stays on this device. Our server gets only the DOIs, or a title when a reference has no DOI.')}</p>
       </div>
       {pairs.length > 0 && <>
         {finished && <h3 className={css.sum}>{flagged.length ? `${plural(flagged.length, 'citation')} of ${pairs.length} ${flagged.length === 1 ? 'needs' : 'need'} a second look.` : 'No difference found. That does not mean every claim is right.'}</h3>}
         {unlinked > 0 && <p>{plural(unlinked, 'cited sentence')} {unlinked === 1 ? 'has' : 'have'} no DOI that we could match, so we did not check {unlinked === 1 ? 'it' : 'them'}.</p>}
         <ol className={css.list}>{pairs.map(p => <Item key={`${p.sentence}-${p.id}`} pair={p} />)}</ol>
       </>}
+      <Bookmark />
     </section>
   );
 }

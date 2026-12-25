@@ -29,7 +29,7 @@ const JOIN = /\b(?:recruit\w*|took part|participat\w+|enrol\w+|included|randomi[
 const band = n => n < 13 ? 'child' : n < 18 ? 'teen' : n < 65 ? 'adult' : 'older';
 function ages(text) {
   const out = [], upper = n => Math.max(1, +n - 1); // "40 to 65" does not make a study one of people over 65
-  for (const m of text.matchAll(/\b(?:aged?|ages|age of|age(?:s)? (?:was|were|range\w*)|mean age|average age|M ?age|years? of age)\D{0,24}?(\d{1,2}(?:\.\d+)?)(?![\d,]*\d|\s*(?:%|characters|words|items|participants|patients|people|children|students|groups))(?:\s*(?:±|\(|\[)[^)\]]{0,14}[)\]]?)?(?:\s*(?:-|–|to|and)\s*(\d{1,2}(?:\.\d+)?))?/gi)) out.push(+m[1], ...(m[2] ? [upper(m[2])] : []));
+  for (const m of text.matchAll(/\b(?:aged?|ages|age of|age(?:s)? (?:was|were|range\w*)|mean age|average age|M ?age|years? of age)\D{0,24}?(\d{1,2}(?:\.\d+)?)(?![\d,]*\d|\s*(?:%|characters|words|items|participants|patients|people|children|students|groups|men|women|males?|females?|boys|girls|cases|controls|studies|trials|items|kg|cm|mm|ml|mg|h|min)\b)(?:\s*(?:±|\(|\[)[^)\]]{0,14}[)\]]?)?(?:\s*(?:-|–|to|and)\s*(\d{1,2}(?:\.\d+)?))?/gi)) out.push(+m[1], ...(m[2] ? [upper(m[2])] : []));
   for (const m of text.matchAll(/\b(\d{1,2}(?:\.\d+)?)(?:\s*(?:±|\()\s*[\d.]+\)?)?(?:\s*(?:-|–|to|and)\s*(\d{1,2}(?:\.\d+)?))?[\s-]*(?:years?|yrs?)[\s-]*(?:old|of age)/gi)) out.push(+m[1], ...(m[2] ? [upper(m[2])] : []));
   return out.filter(n => n > 0 && n < 100);
 }

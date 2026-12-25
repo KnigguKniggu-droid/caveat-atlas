@@ -46,6 +46,11 @@ const WHO = [[/\b(?:mice|rats)\b/, 'children'], [/\bchildren\b/, 'mice'], [/\bad
 const swap = t => { for (const [rx, b] of WHO) if (rx.test(t)) return t.replace(rx, b); return null; };
 const renumber = t => { const m = /(?<![\d.])(\d{1,2}(?:\.\d+)?)\s?%/.exec(t); if (!m) return null; const v = +m[1], n = v > 55 ? v * .6 : v * 1.6 + 1; return t.slice(0, m.index) + (m[1].includes('.') ? n.toFixed(1) : String(Math.round(n))) + '%' + t.slice(m.index + m[0].length); };
 
+/** The same amount in another unit. The answer must not turn into Different. */
+const reunit = t => { const m = /\b(\d{1,2})[ -]weeks?\b/.exec(t); return m ? t.replace(m[0], `${m[1] * 7} days`) : null; };
+/** The finding denied. The quote about the finding must be shown as a warning. */
+const deny = t => { const m = /\b(?:significantly )?(increased|decreased|reduced|improved|enhanced)\b/.exec(t); return m && !/\b(?:was|were|is|are|been|be|not|by|with|of|the|an?)\s+$/.test(t.slice(0, m.index)) ? `${t.slice(0, m.index)}did not ${{ increased: 'increase', decreased: 'decrease', reduced: 'reduce', improved: 'improve', enhanced: 'enhance' }[m[1]]}${t.slice(m.index + m[0].length)}` : null; };
+
 const tally = {}, bad = [], times = [];
 const note = (test, right, detail) => { const t = tally[test] ??= [0, 0]; t[1]++; if (right) t[0]++; else bad.push({ test, ...detail }); };
 const run = async (claim, paper) => { const t = performance.now(), r = await check({ claim, sections: paper.sections }, models); times.push(performance.now() - t); return r; };
@@ -62,6 +67,8 @@ while (seen < count && Date.now() < until) {
   const flipped = flip(claim); if (flipped) { const r = await run(flipped, paper); note('direction changed, warned', r.notes.some(n => n.kind === 'direction'), { ...about, claim: flipped, notes: r.notes.map(n => n.kind) }); }
   const other = swap(claim); if (other) { const r = await run(other, paper), s = row(r, 'population').status; note('people changed, not called Same', s !== 'same', { ...about, claim: other, said: said(r) }); note('people changed, called Different', s === 'different', { ...about, claim: other, said: said(r) }); }
   const digits = renumber(claim); if (digits) { const r = await run(digits, paper); note('number changed, not called Same', row(r, 'value').status !== 'same', { ...about, claim: digits, said: said(r) }); }
+  const unit = reunit(claim); if (unit) { const r = await run(unit, paper); note('same amount in another unit, not Different', row(r, 'value').status !== 'different', { ...about, claim: unit, said: said(r) }); }
+  const denied = deny(claim); if (denied) { const r = await run(denied, paper); note('finding denied, warned', r.notes.some(n => n.kind === 'direction'), { ...about, claim: denied, notes: r.notes.map(n => n.kind) }); }
   if (last && last.field !== paper.field) { const r = await run(last.claim, paper), same = r.rows.filter(x => x.status === 'same').length; note('wrong paper, at most one Same', same <= 1, { ...about, claim: last.claim, title: paper.title, said: said(r) }); }
   last = { field: paper.field, claim };
 }

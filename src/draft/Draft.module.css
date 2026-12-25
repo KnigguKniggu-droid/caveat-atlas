@@ -22,4 +22,8 @@
 .proof q { font-family: var(--text); font-size: 19px; background: var(--mark); color: var(--ink); padding: 0 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .list .meta { font-size: 15px; color: #dcdcd6; }
 .meta a { color: #fff; text-underline-offset: 3px; }
+.mark { margin-top: 64px; max-width: 900px; }
+.mark h3 { margin: 0; font-size: clamp(24px, 2.6vw, 38px); line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
+.mark p { margin: 14px 0 0; font-size: 19px; line-height: 1.6; text-wrap: pretty; }
+.mark a { display: inline-block; background: var(--mark); color: var(--ink); font-weight: 750; text-decoration: none; padding: 2px 12px; border-radius: 6px; cursor: grab; }
 @media (max-width: 699px) { .section { padding-inline: 20px; } .list li { grid-template-columns: minmax(0, 1fr); } }
